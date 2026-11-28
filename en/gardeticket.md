@@ -5,7 +5,7 @@ description: >-
   warranties. Photo or PDF, alerts before expiration, works offline. Everything
   stays on your phone. Code on GitHub and Gitea, Debian + nginx deployment.
 published: true
-date: '2026-11-28T21:02:53.195Z'
+date: '2026-11-28T21:28:02.701Z'
 tags:
   - gardeticket
   - pwa
@@ -25,6 +25,8 @@ dateCreated: '2026-11-24T22:46:31.339Z'
 **GardeTicket** is a Progressive Web App (PWA) for keeping your warranties and grocery receipts. Everything is stored **locally in your phone's browser**: no data is ever sent to a server.
 
 👉 **Use the app: [gardeticket.blablalinux.be](https://gardeticket.blablalinux.be)** (open from a smartphone or tablet)
+
+![Preview of GardeTicket Warranties space](gardeticket/apercu.png =33%x) ![Preview of GardeTicket Groceries and monthly budget space](gardeticket/apercu-02.jpg =29%x) ![Preview of GardeTicket statistics modal](gardeticket/apercu-03.png =33%x)
 
 ## What GardeTicket Does
 
