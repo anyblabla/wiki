@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-11-28T21:22:16.846Z'
+date: '2026-11-28T21:25:50.951Z'
 tags:
   - gardeticket
   - pwa
@@ -27,7 +27,7 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 
 👉 **Utiliser l'application : [gardeticket.blablalinux.be](https://gardeticket.blablalinux.be)** (à ouvrir depuis un smartphone ou une tablette)
 
-![Aperçu de l'espace Garanties GardeTicket](gardeticket/apercu.png =240x) ![Aperçu de l'espace Courses et budget mensuel GardeTicket](gardeticket/apercu-02.jpg =240x) ![Aperçu des statistiques GardeTicket](gardeticket/apercu-03.png =240x)
+![Aperçu de l'espace Garanties GardeTicket](gardeticket/apercu.png =33%x) ![Aperçu de l'espace Courses et budget mensuel GardeTicket](gardeticket/apercu-02.jpg =29%x) ![Aperçu des statistiques GardeTicket](gardeticket/apercu-03.png =33%x)
 
 ## Ce que fait GardeTicket
 
