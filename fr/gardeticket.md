@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-11-28T21:02:21.051Z'
+date: '2026-11-28T21:21:03.727Z'
 tags:
   - gardeticket
   - pwa
@@ -26,6 +26,12 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 **GardeTicket** est une application web (PWA) pour garder tes garanties et tes tickets de courses. Tout est stocké **uniquement dans le navigateur de ton téléphone** : aucune donnée n'est envoyée sur un serveur.
 
 👉 **Utiliser l'application : [gardeticket.blablalinux.be](https://gardeticket.blablalinux.be)** (à ouvrir depuis un smartphone ou une tablette)
+
+<p align="center">
+  <img src="gardeticket/apercu.png" alt="Aperçu de l'espace Garanties GardeTicket" height="520">
+  <img src="gardeticket/apercu-02.jpg" alt="Aperçu de l'espace Courses et budget mensuel GardeTicket" height="520">
+  <img src="gardeticket/apercu-03.png" alt="Aperçu des statistiques GardeTicket" height="520">
+</p>
 
 ## Ce que fait GardeTicket
 
