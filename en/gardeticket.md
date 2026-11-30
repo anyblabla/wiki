@@ -5,7 +5,7 @@ description: >-
   warranties. Photo or PDF, alerts before expiration, works offline. Everything
   stays on your phone. Code on GitHub and Gitea, Debian + nginx deployment.
 published: true
-date: '2026-11-28T21:28:02.701Z'
+date: '2026-11-30T21:50:42.480Z'
 tags:
   - gardeticket
   - pwa
@@ -28,18 +28,18 @@ dateCreated: '2026-11-24T22:46:31.339Z'
 
 ![Preview of GardeTicket Warranties space](gardeticket/apercu.png =33%x) ![Preview of GardeTicket Groceries and monthly budget space](gardeticket/apercu-02.jpg =29%x) ![Preview of GardeTicket statistics modal](gardeticket/apercu-03.png =33%x)
 
-## What GardeTicket Does
+## What GardeTicket does
 
-- 🗂️ Separate your purchases into two dedicated spaces: **🛡️ Garanties** (*Warranties* for covered appliances and invoices) and **🛒 Courses** (*Groceries* for supermarket receipts, with automatic monthly budget tracking and one-tap cleanup for receipts older than 3 months)
-- 📷 Snap a receipt photo (auto-cropping and a black-and-white "scanner" filter are enabled by default for crisp, lightweight scans) or import a PDF invoice
-- 📅 Automatically calculate warranty expiration dates (1, 2, 3, 5 years, or lifetime) with color-coded badges: green, orange (under 3 months left), and gray (expired)
-- 🔔 Display an alert banner before a warranty expires and generate a calendar reminder (`.ics` file) set 30 days ahead
-- 🔍 Search purchases by item name, store, or serial number
-- 📊 View purchase statistics (calculated separately for warranties and groceries: total receipts, total tracked spending, value still under warranty, and breakdowns by year and store)
-- 📤 Share a receipt or invoice directly with customer support
-- 💾 Back up your receipts to a local file (`.json`), send them to your cloud (`.txt`), and restore without duplicates
-- 🎨 Choose from 8 color themes with automatic light or dark mode
-- 📴 Works completely offline
+- 🗂️ Split your purchases into two separate spaces: **🛡️ Warranties** (covered devices and invoices, organized by category) and **🛒 Groceries** (supermarket receipts with automatic monthly budget tracking and cleanup of receipts older than 3 months)
+- 📷 Take a photo of a receipt (auto-crop and black-and-white "scanner" filter enabled by default for crisp, lightweight scans) or import a PDF invoice
+- 📅 Calculate warranty end dates (1, 2, 3, 5 years, or lifetime) and show color cues: green, orange (less than 3 months left), grey (expired)
+- 🔔 Show an alert banner before expiration and create a calendar reminder (`.ics` file) 30 days before the end
+- 🔍 Find a purchase by combining search (item, store, category, or serial number), warranty status, and category filter
+- 📊 View detailed purchase statistics (dedicated Warranties and Groceries tabs: total tracked amount, value still under warranty, monthly average, average basket, largest receipt, breakdown by year, category, and store)
+- 📤 Share the receipt or invoice with after-sales support
+- 💾 Track unsaved changes (counter and gentle reminder), export locally (`.json`), send to your cloud (`.txt`), and restore without duplicates
+- 🎨 Pick from 8 color themes, with automatic light or dark mode
+- 📴 Work offline with zero internet connection
 
 ## Installing the App on Your Phone
 
