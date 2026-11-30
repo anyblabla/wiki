@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-11-30T21:50:14.143Z'
+date: '2026-11-30T22:10:14.224Z'
 tags:
   - gardeticket
   - pwa
@@ -89,6 +89,12 @@ services:
     restart: unless-stopped
     ports:
       - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 YAML
 docker compose up -d
 ```
