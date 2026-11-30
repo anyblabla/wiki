@@ -5,7 +5,7 @@ description: >-
   warranties. Photo or PDF, alerts before expiration, works offline. Everything
   stays on your phone. Code on GitHub and Gitea, Debian + nginx deployment.
 published: true
-date: '2026-11-30T21:50:42.480Z'
+date: '2026-11-30T22:10:37.550Z'
 tags:
   - gardeticket
   - pwa
@@ -88,6 +88,12 @@ services:
     restart: unless-stopped
     ports:
       - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 YAML
 docker compose up -d
 ```
