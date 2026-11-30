@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-11-28T21:25:50.951Z'
+date: '2026-11-30T21:50:14.143Z'
 tags:
   - gardeticket
   - pwa
@@ -31,14 +31,14 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 
 ## Ce que fait GardeTicket
 
-- 🗂️ Séparer tes achats en deux espaces distincts : **🛡️ Garanties** (appareils et factures garantis) et **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois)
+- 🗂️ Séparer tes achats en deux espaces distincts : **🛡️ Garanties** (appareils et factures garantis, classables par catégorie) et **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois)
 - 📷 Photographier un ticket (recadrage automatique et filtre « scanner » noir et blanc activés par défaut pour des scans nets et légers) ou importer une facture PDF
 - 📅 Calculer la fin de garantie (1, 2, 3, 5 ans ou à vie) et afficher des repères de couleur : vert, orange (moins de 3 mois), gris (expirée)
 - 🔔 Afficher un bandeau d'alerte avant l'expiration et créer un rappel dans ton agenda (fichier `.ics`), 30 jours avant la fin
-- 🔍 Retrouver un achat par objet, magasin ou numéro de série
-- 📊 Consulter les statistiques de tes achats (calculées séparément pour les garanties et les courses : nombre de tickets, montant total suivi, valeur encore sous garantie, répartition par année et par magasin)
+- 🔍 Retrouver un achat en combinant la recherche (objet, magasin, catégorie ou numéro de série), l'état de garantie et le filtre par catégorie
+- 📊 Consulter les statistiques détaillées de tes achats (onglets dédiés Garanties et Courses : montant total suivi, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, répartition par année, par catégorie et par magasin)
 - 📤 Partager le ticket ou la facture avec un service après-vente
-- 💾 Sauvegarder tes tickets dans un fichier (`.json`), les envoyer vers ton cloud (`.txt`) et les restaurer sans doublons
+- 💾 Suivre tes modifications non sauvegardées (compteur et rappel doux), exporter tes tickets en local (`.json`), les envoyer vers ton cloud (`.txt`) et les restaurer sans doublons
 - 🎨 Choisir parmi 8 thèmes de couleurs, avec mode clair ou sombre automatique
 - 📴 Fonctionner même sans connexion internet
 
