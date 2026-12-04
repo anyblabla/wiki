@@ -5,7 +5,7 @@ description: >-
   incluant l'optimisation Nginx Proxy Manager et la sécurisation par politique
   d'accès JSON personnalisée.
 published: true
-date: '2026-11-11T22:44:28.438Z'
+date: '2026-12-04T22:38:28.903Z'
 tags:
   - docker
   - proxmox
@@ -21,33 +21,35 @@ dateCreated: '2026-04-20T15:43:29.876Z'
 
 > **Environnement de référence**
 >
->   - PeerTube dans un conteneur LXC Debian + Docker sur Proxmox VE
->   - MinIO autohébergé, accessible via un sous-domaine dédié (`minio.example.be`)
->   - Nginx Proxy Manager (NPM) comme reverse proxy
->   - Un proxy host NPM par service, chacun sur son propre sous-domaine
+> - PeerTube 9.0+ dans un conteneur LXC Debian + Docker sur Proxmox VE
+> - MinIO (ou fork compatible S3 comme SILO) autohébergé, accessible via un sous-domaine dédié (`minio.example.be`)
+> - Nginx Proxy Manager (NPM) comme reverse proxy
+> - Un proxy host NPM par service, chacun sur son propre sous-domaine
 
------
+---
 
-## 1\. Prérequis
+## 1. Prérequis
 
 Avant de commencer, s'assurer que :
 
-  - MinIO est opérationnel et accessible depuis le conteneur PeerTube
-  - Un bucket dédié est créé (ex : `peertube`)
-  - Les credentials MinIO (Access Key / Secret Key) sont disponibles
-  - NPM est en place devant MinIO avec un sous-domaine HTTPS valide
+- MinIO est opérationnel et accessible depuis le conteneur PeerTube
+- **Deux buckets** sont créés sur MinIO :
+  - `peertube` pour les médias publics (vidéos, vignettes, avatars, sous-titres, etc.)
+  - `peertube-staging` pour les fichiers temporaires en cours d'envoi (strictement privé)
+- Les identifiants MinIO (Access Key / Secret Key) disposent des droits de lecture et d'écriture sur ces deux buckets
+- NPM est en place devant MinIO avec un sous-domaine HTTPS valide
 
-> **Important :** La documentation officielle PeerTube précise explicitement que le bucket doit être **public** et disposer de règles CORS autorisant le trafic depuis n'importe quelle origine.
+> **Important :** Depuis PeerTube 9.0, toutes les sections de stockage objet (`avatars`, `thumbnails`, `storyboards`, `torrents`, `uploads`, `staging`, `cache`, `redundancy`) doivent être configurées et leurs buckets doivent exister avant le démarrage, sous peine de bloquer le lancement du conteneur.
 
------
+---
 
-## 2\. Configurer le bucket MinIO
+## 2. Configurer les buckets MinIO
 
-### Accès public sécurisé (Custom Policy)
+### Bucket `peertube` : accès public sécurisé (Custom Policy)
 
-Dans l'interface MinIO, au lieu d'un accès "Public" générique, appliquez une politique **Custom** sur le bucket `peertube`. Cela permet au navigateur de lire les vidéos sans autoriser n'importe qui à lister tous vos fichiers.
+Dans l'interface MinIO, au lieu d'un accès "Public" générique, appliquez une politique **Custom** sur le bucket `peertube`. Cela permet au navigateur de lire les vidéos et les vignettes sans autoriser n'importe qui à lister le contenu du bucket.
 
-Allez dans **Buckets** \> **peertube** \> **Access Policy**, choisissez **Custom** et collez ce code :
+Allez dans **Buckets** > **peertube** > **Access Policy**, choisissez **Custom** et collez ce code :
 
 ```json
 {
@@ -63,17 +65,21 @@ Allez dans **Buckets** \> **peertube** \> **Access Policy**, choisissez **Custom
 }
 ```
 
+### Bucket `peertube-staging` : accès privé obligatoire
+
+Le bucket `peertube-staging` stocke les fichiers temporaires pendant les téléversements. Il ne doit **jamais** être accessible publiquement : laissez son paramètre **Access Policy** sur **Private**.
+
 ### Règles CORS
 
-Les règles CORS sont gérées par NPM dans cette architecture (voir [section 4](https://www.google.com/search?q=%234-configurer-nginx-proxy-manager)). Il n'est donc pas nécessaire de les configurer directement dans MinIO.
+Les règles CORS sont gérées par NPM dans cette architecture (voir [section 4](#4-configurer-nginx-proxy-manager)). Il n'est donc pas nécessaire de les configurer directement dans MinIO.
 
------
+---
 
-## 3\. Configurer local-production.json
+## 3. Configurer local-production.json
 
-### Structure du bloc `object_storage`
+### Structure du bloc `object_storage` (PeerTube 9.0+)
 
-Ajouter ou remplacer le bloc `object_storage` dans `/path/to/config/local-production.json` :
+Ajouter ou remplacer le bloc `object_storage` dans `/path/to/config/local-production.json` (ou son équivalent YAML dans `production.yaml`) :
 
 ```json
 {
@@ -106,6 +112,38 @@ Ajouter ou remplacer le bloc `object_storage` dans `/path/to/config/local-produc
     "captions": {
       "bucket_name": "peertube",
       "prefix": "captions/"
+    },
+    "avatars": {
+      "bucket_name": "peertube",
+      "prefix": "avatars/"
+    },
+    "thumbnails": {
+      "bucket_name": "peertube",
+      "prefix": "thumbnails/"
+    },
+    "storyboards": {
+      "bucket_name": "peertube",
+      "prefix": "storyboards/"
+    },
+    "torrents": {
+      "bucket_name": "peertube",
+      "prefix": "torrents/"
+    },
+    "uploads": {
+      "bucket_name": "peertube",
+      "prefix": "uploads/"
+    },
+    "staging": {
+      "bucket_name": "peertube-staging",
+      "prefix": "staging/"
+    },
+    "cache": {
+      "bucket_name": "peertube",
+      "prefix": "cache/"
+    },
+    "redundancy": {
+      "bucket_name": "peertube",
+      "prefix": "redundancy/"
     }
   }
 }
@@ -123,19 +161,25 @@ Ajouter ou remplacer le bloc `object_storage` dans `/path/to/config/local-produc
 
 **`max_upload_part`** n'est pas défini ici. La valeur par défaut de 2 GB est suffisante. Cette option n'est à ajuster qu'en cas d'échecs constatés sur les uploads de fichiers très lourds.
 
-### Un seul bucket, des préfixes distincts
+### Répartition des buckets et préfixes
 
-Tous les types de contenu partagent ici le même bucket `peertube`, organisés par préfixes (sous-dossiers) :
+Tous les contenus publics partagent ici le bucket `peertube` grâce à des préfixes distincts, tandis que les fichiers temporaires d'envoi sont isolés dans `peertube-staging` :
 
-| Type de contenu | Préfixe dans le bucket |
-|---|---|
-| Playlists HLS | `hls/` |
-| Vidéos web | `web-videos/` |
-| Exports utilisateurs | `user-exports/` |
-| Fichiers vidéo originaux | `original-video-files/` |
-| Sous-titres | `captions/` |
-
-Il est également possible d'utiliser des buckets séparés par type de contenu, en adaptant les `bucket_name` en conséquence.
+| Type de contenu | Bucket | Préfixe |
+|---|---|---|
+| Playlists HLS | `peertube` | `hls/` |
+| Vidéos web | `peertube` | `web-videos/` |
+| Exports utilisateurs | `peertube` | `user-exports/` |
+| Fichiers vidéo originaux | `peertube` | `original-video-files/` |
+| Sous-titres | `peertube` | `captions/` |
+| Avatars et bannières | `peertube` | `avatars/` |
+| Vignettes (miniatures) | `peertube` | `thumbnails/` |
+| Storyboards (aperçus timeline) | `peertube` | `storyboards/` |
+| Fichiers torrents | `peertube` | `torrents/` |
+| Téléversements | `peertube` | `uploads/` |
+| Cache | `peertube` | `cache/` |
+| Redondance | `peertube` | `redundancy/` |
+| Envois temporaires (privé) | `peertube-staging` | `staging/` |
 
 ### Appliquer la configuration
 
@@ -145,9 +189,9 @@ Redémarrer PeerTube après toute modification du fichier :
 docker compose restart peertube
 ```
 
------
+---
 
-## 4\. Configurer Nginx Proxy Manager
+## 4. Configurer Nginx Proxy Manager
 
 Ces blocs sont à renseigner dans l'onglet **Advanced** du proxy host MinIO dans NPM.
 
@@ -207,66 +251,68 @@ proxy_request_buffering off;
 
 > **Isolation des règles CORS :** Ces blocs ne s'appliquent qu'au proxy host MinIO. Chaque service ayant son propre proxy host NPM avec son propre sous-domaine, les règles CORS de MinIO n'ont aucun impact sur les autres services.
 
------
+---
 
-## 5\. Migrer les vidéos existantes vers S3
+## 5. Migrer les fichiers existants vers S3
 
-Une fois le stockage S3 opérationnel et validé, il est recommandé de migrer l'intégralité des vidéos existantes vers MinIO plutôt que de conserver un stockage mixte (local + S3).
+Une fois le stockage S3 opérationnel et validé, vous pouvez migrer les fichiers existants du disque local vers MinIO. Notez que cette migration est **optionnelle** : PeerTube 9.0 continue de servir sans problème les anciens fichiers restés en local et n'envoie vers S3 que les nouveaux contenus.
 
 ### Pourquoi migrer tout le contenu
 
-  - **Cohérence** : tout le contenu au même endroit, pas de logique mixte à maintenir
-  - **Libérer de l'espace** sur le volume du conteneur PeerTube pour les transcodages temporaires et les logs
-  - **Scalabilité** : l'espace MinIO est plus facile à étendre qu'un volume LXC
+- **Cohérence** : tout le contenu au même endroit, pas de stockage mixte à maintenir
+- **Libérer de l'espace** sur le volume du conteneur LXC PeerTube
+- **Scalabilité** : l'espace MinIO est plus facile à étendre qu'un disque de conteneur LXC
 
-### Commande de migration
+### Commande de migration globale (PeerTube 9.0+)
+
+Cette commande déplace l'ensemble des fichiers pris en charge (vidéos, vignettes, avatars, storyboards, torrents, sous-titres) vers le stockage objet :
 
 ```bash
-docker compose exec -u peertube peertube npm run create-move-video-storage-job -- --to-object-storage --all-videos
+docker compose exec -u peertube peertube npm run create-move-file-storage-job -- --to-object-storage --all
 ```
 
 ### Suivi de la migration
 
-Surveiller les logs en temps réel pendant la migration :
+Surveiller l'avancement des tâches dans les logs en temps réel :
 
 ```bash
 docker compose logs -f peertube
 ```
 
-La migration est **non destructive** et **reprise possible** : si elle est interrompue, relancer la même commande pour traiter les vidéos non encore migrées.
+La migration est **non destructive** et **reprise possible** : si elle est interrompue, relancer la même commande pour traiter les fichiers non encore migrés.
 
 ### Migration inverse (S3 vers stockage local)
 
 Si un retour en arrière est nécessaire :
 
 ```bash
-docker compose exec -u peertube peertube npm run create-move-video-storage-job -- --to-filesystem --all-videos
+docker compose exec -u peertube peertube npm run create-move-file-storage-job -- --to-filesystem --all
 ```
 
------
+---
 
-## 6\. Vérification et dépannage
+## 6. Vérification et dépannage
 
 ### Vérifier que le stockage S3 est actif
 
-Uploader une nouvelle vidéo et vérifier dans l'interface MinIO que les fichiers apparaissent bien dans le bucket `peertube`, sous les préfixes configurés.
+Uploader une nouvelle vidéo de test et vérifier dans l'interface MinIO que les fichiers apparaissent bien dans le bucket `peertube` (sous `hls/`, `thumbnails/`, `torrents/`, etc.) et que le bucket `peertube-staging` reste vide une fois l'envoi terminé.
 
 ### Erreur CORS : header avec valeurs multiples
 
 **Symptôme** dans la console du navigateur :
 
-```
+```text
 The 'Access-Control-Allow-Origin' header contains multiple values
-'https://peertube.example.be, *', but only one is allowed.
+'[https://peertube.example.be](https://peertube.example.be), *', but only one is allowed.
 ```
 
-**Cause :** Le header \`Access-Control-Allow-Origin' est envoyé deux fois — une fois par MinIO, une fois par NPM.
+**Cause :** Le header `Access-Control-Allow-Origin` est envoyé deux fois — une fois par MinIO, une fois par NPM.
 
 **Solution :** Retirer `add_header 'Access-Control-Allow-Origin' '*'` du bloc location NPM. MinIO s'en charge seul.
 
 ### Erreur HLS : manifestLoadError
 
-Si les vidéos ne se lisent pas et que la console affiche `HLS.js error: networkError - fatal: true - manifestLoadError`, vérifier en priorité les règles CORS (voir ci-dessus) et l'accessibilité publique du bucket MinIO.
+Si les vidéos ne se lisent pas et que la console affiche `HLS.js error: networkError - fatal: true - manifestLoadError`, vérifier en priorité les règles CORS (voir ci-dessus) et l'accessibilité publique du bucket `peertube` sur MinIO.
 
 ### Valider la syntaxe de local-production.json
 
@@ -288,8 +334,8 @@ Si des uploads échouent sur des fichiers très volumineux, essayer de réduire 
 
 Ne modifier cette valeur qu'en cas de problème avéré.
 
------
+---
 
-*Documentation rédigée à partir d'une mise en production réelle sur une instance PeerTube BlablaLinux autohébergée sur Proxmox VE — Avril 2026.*
+*Documentation rédigée à partir d'une mise en production réelle sur une instance PeerTube BlablaLinux autohébergée sur Proxmox VE — Avril 2026 (mise à jour pour PeerTube 9.0 en décembre 2026).*
 
 > **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez l'ensemble de mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
