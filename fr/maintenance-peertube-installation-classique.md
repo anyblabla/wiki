@@ -5,7 +5,7 @@ description: >-
   automatisation du nettoyage du stockage, des fichiers distants et optimisation
   RAM avec notifications Gotify.
 published: true
-date: '2026-11-11T22:03:17.624Z'
+date: '2026-12-04T22:40:52.630Z'
 tags:
   - serveur
   - debian
@@ -30,11 +30,11 @@ Bien que PeerTube gère une partie de sa rétention via l'interface d'administra
 
 Ce guide considère que votre installation suit la structure standard de la documentation officielle :
 
-* **Dossier de l'instance :** `/var/www/peertube/peertube-latest`
-* **Dossier de configuration :** `/var/www/peertube/config`
-* **Dossier de stockage/cache :** `/var/www/peertube/storage/cache`
-* **Utilisateur système :** `peertube`
-* **Service systemd :** `peertube`
+- **Dossier de l'instance :** `/var/www/peertube/peertube-latest`
+- **Dossier de configuration :** `/var/www/peertube/config`
+- **Dossier de stockage local :** `/var/www/peertube/storage`
+- **Utilisateur système :** `peertube`
+- **Service systemd :** `peertube`
 
 ---
 
@@ -49,7 +49,7 @@ Ces commandes doivent être lancées depuis le dossier `peertube-latest` pour fo
 
 | Action | Commande officielle (manuelle, interactive) |
 | --- | --- |
-| **Prune (fichiers orphelins)** | `sudo -u peertube NODE_CONFIG_DIR=/var/www/peertube/config NODE_ENV=production npm run prune-storage` |
+| **Prune (fichiers orphelins local + S3)** | `sudo -u peertube NODE_CONFIG_DIR=/var/www/peertube/config NODE_ENV=production npm run prune-storage` |
 | **Nettoyage fichiers distants** | `sudo -u peertube NODE_CONFIG_DIR=/var/www/peertube/config NODE_ENV=production npm run house-keeping -- --delete-remote-files` |
 | **Régénérer les miniatures** | `sudo -u peertube NODE_CONFIG_DIR=/var/www/peertube/config NODE_ENV=production npm run regenerate-thumbnails` |
 
@@ -59,7 +59,7 @@ Ces commandes doivent être lancées depuis le dossier `peertube-latest` pour fo
 
 ## 3. Automatisation par script (avec Gotify optionnel)
 
-Ce script centralise les commandes de maintenance, répond automatiquement à leurs confirmations interactives, redémarre le service si nécessaire, et peut vous informer via **Gotify** avec un résumé détaillé (nombre de fichiers supprimés + espace disque libéré).
+Ce script centralise les commandes de maintenance (compatible **PeerTube 9.0+** avec stockage local et/ou S3/MinIO), répond automatiquement à leurs confirmations interactives, redémarre le service si nécessaire, et peut vous informer via **Gotify** avec un résumé détaillé (fichiers supprimés en local et sur S3 + espace disque local libéré).
 
 > 🔴 **Vous n'utilisez pas Gotify ?**
 > Laissez simplement les variables `GOTIFY_URL` et `GOTIFY_TOKEN` vides. Le script détectera l'absence de configuration et ignorera l'envoi des notifications sans générer d'erreur.
@@ -68,9 +68,10 @@ Ce script centralise les commandes de maintenance, répond automatiquement à le
 
 ```bash
 #!/bin/bash
-# Script de maintenance PeerTube (installation classique)
-# S'aligne sur les outils officiels (Server tools) de PeerTube >= 6.2
+# Script de maintenance PeerTube (installation classique, PeerTube >= 9.0 + S3/MinIO)
+# S'aligne sur les outils officiels (Server tools) de PeerTube
 # Auteur : Amaury aka BlablaLinux
+# v2.0 : adaptation PeerTube 9.0+ (comptage fichiers local + S3 et mesure storage local)
 # v1.2 : notification Gotify enrichie (nb de fichiers supprimés + espace libéré)
 # v1.1 : fix confirmation interactive (y/N) jamais reçue par les scripts
 #        prune-storage / house-keeping quand lancés en cron (pas de TTY)
@@ -85,14 +86,14 @@ export NODE_CONFIG_DIR="/var/www/peertube/config"
 export NODE_ENV="production"
 LOGFILE="/var/log/peertube-cleanup-classic.log"
 HOSTNAME=$(hostname)
-# Dossier cache PeerTube, pour mesurer l'espace libéré avant/après
-# Adaptez ce chemin si votre storage.cache pointe ailleurs dans production.yaml
-CACHE_DIR="/var/www/peertube/storage/cache"
+# Dossier de stockage local PeerTube, pour mesurer l'espace libéré avant/après
+# (en PeerTube 9.0+ avec S3, le cache peut être déporté sur le stockage objet)
+STORAGE_DIR="/var/www/peertube/storage"
 # Nom du service systemd, pour le redémarrage post house-keeping
 SERVICE_NAME="peertube"
 
 # Redirection de toute la sortie vers le fichier journal
-exec 1>>$LOGFILE 2>&1
+exec 1>>"$LOGFILE" 2>&1
 
 # --- FONCTION DE NOTIFICATION GOTIFY ---
 send_gotify_notification() {
@@ -123,37 +124,38 @@ echo "Début de la maintenance PeerTube sur $HOSTNAME : $(date)"
 echo "======================================================"
 
 # On se déplace dans le dossier de l'instance
-cd $PT_DIR || {
+cd "$PT_DIR" || {
     MSG="Erreur : dossier PeerTube introuvable."
     echo "$MSG"
     send_gotify_notification "❌ PeerTube Classic Cleanup ÉCHEC" "$MSG sur $HOSTNAME." 8
     exit 1
 }
 
-# Mesure de la taille du cache avant nettoyage (en octets)
-CACHE_BEFORE=$(du -sb "$CACHE_DIR" 2>/dev/null | cut -f1)
+# Mesure de la taille du stockage local avant nettoyage (en octets)
+SPACE_BEFORE=$(du -sb "$STORAGE_DIR" 2>/dev/null | cut -f1)
 
-# 1. Nettoyage du stockage (vidéos transcodées inutilisées ou fichiers orphelins)
+# 1. Nettoyage du stockage (fichiers orphelins en local et sur S3)
 # "yes" pour répondre automatiquement "y" à la confirmation interactive du
 # script (sans ça, cron n'a pas de TTY, la prompt reçoit un EOF immédiat
 # => réponse implicite "non" => rien n'était jamais supprimé, silencieusement)
 echo "--- Étape 1 : Nettoyage du stockage (Prune) ---"
-OUTPUT_PRUNE=$(yes | sudo -u peertube NODE_CONFIG_DIR=$NODE_CONFIG_DIR NODE_ENV=$NODE_ENV npm run prune-storage 2>&1)
+OUTPUT_PRUNE=$(yes | sudo -u peertube NODE_CONFIG_DIR="$NODE_CONFIG_DIR" NODE_ENV="$NODE_ENV" npm run prune-storage 2>&1)
 PRUNE_EXIT=$?
 echo "$OUTPUT_PRUNE"
 if [ $PRUNE_EXIT -ne 0 ]; then
     send_gotify_notification "⚠️ PeerTube Classic ALERTE" "Échec partiel du nettoyage Prune sur $HOSTNAME." 5
 fi
 
-# Extraction du nombre de fichiers filesystem supprimés
-# -m 1 : ne garder que la première occurrence (la ligne peut apparaître
-# deux fois dans la sortie : une fois en "?" question, une fois en "✔" réponse)
-PRUNE_FS_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '^\d+(?= filesystem files deleted)')
+# Extraction des compteurs local (filesystem) et S3 (object storage)
+PRUNE_FS_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '\d+(?= filesystem files deleted)')
 [ -z "$PRUNE_FS_COUNT" ] && PRUNE_FS_COUNT="0"
+
+PRUNE_S3_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '\d+(?= object storage files deleted)')
+[ -z "$PRUNE_S3_COUNT" ] && PRUNE_S3_COUNT="0"
 
 # 2. Suppression des fichiers distants (vignettes, avatars d'instances distantes)
 echo "--- Étape 2 : Nettoyage des fichiers distants ---"
-OUTPUT_HK=$(yes | sudo -u peertube NODE_CONFIG_DIR=$NODE_CONFIG_DIR NODE_ENV=$NODE_ENV npm run house-keeping -- --delete-remote-files 2>&1)
+OUTPUT_HK=$(yes | sudo -u peertube NODE_CONFIG_DIR="$NODE_CONFIG_DIR" NODE_ENV="$NODE_ENV" npm run house-keeping -- --delete-remote-files 2>&1)
 HOUSEKEEPING_EXIT=$?
 echo "$OUTPUT_HK"
 
@@ -172,19 +174,20 @@ else
     # PeerTube recommande de redémarrer le service après un run de
     # house-keeping --delete-remote-files
     echo "Redémarrage du service $SERVICE_NAME suite au house-keeping..."
-    systemctl restart $SERVICE_NAME > /dev/null 2>&1
+    systemctl restart "$SERVICE_NAME" > /dev/null 2>&1
     if [ $? -ne 0 ]; then
         send_gotify_notification "⚠️ PeerTube Classic ALERTE" "Échec du redémarrage du service $SERVICE_NAME après house-keeping sur $HOSTNAME." 5
     fi
 fi
 
-# Mesure de la taille du cache après nettoyage
-CACHE_AFTER=$(du -sb "$CACHE_DIR" 2>/dev/null | cut -f1)
-if [[ "$CACHE_BEFORE" =~ ^[0-9]+$ ]] && [[ "$CACHE_AFTER" =~ ^[0-9]+$ ]]; then
-    CACHE_FREED=$((CACHE_BEFORE - CACHE_AFTER))
-    CACHE_FREED_HUMAN=$(human_size "$CACHE_FREED")
+# Mesure de la taille du stockage local après nettoyage
+SPACE_AFTER=$(du -sb "$STORAGE_DIR" 2>/dev/null | cut -f1)
+if [[ "$SPACE_BEFORE" =~ ^[0-9]+$ ]] && [[ "$SPACE_AFTER" =~ ^[0-9]+$ ]]; then
+    SPACE_FREED=$((SPACE_BEFORE - SPACE_AFTER))
+    [ "$SPACE_FREED" -lt 0 ] && SPACE_FREED=0
+    SPACE_FREED_HUMAN=$(human_size "$SPACE_FREED")
 else
-    CACHE_FREED_HUMAN="N/A"
+    SPACE_FREED_HUMAN="N/A"
 fi
 
 # 3. Optimisation RAM
@@ -208,9 +211,9 @@ else
     HK_SUMMARY="aucun fichier distant supprimé (ou déjà à jour)"
 fi
 
-DETAIL_MSG="Prune : ${PRUNE_FS_COUNT} fichiers orphelins supprimés.
+DETAIL_MSG="Prune : ${PRUNE_FS_COUNT} local, ${PRUNE_S3_COUNT} S3 supprimés.
 House-keeping : ${HK_SUMMARY}.
-Espace cache libéré : ${CACHE_FREED_HUMAN}."
+Espace disque local libéré : ${SPACE_FREED_HUMAN}."
 
 send_gotify_notification "✅ PeerTube Classic Cleanup TERMINÉ" "$DETAIL_MSG" 4
 
@@ -223,11 +226,11 @@ exit 0
 
 1. **Permissions :** Ne lancez jamais ces commandes directement en tant qu'utilisateur `root` sans spécifier `sudo -u peertube`. Cela pourrait corrompre les permissions de vos fichiers de données.
 2. **Sécurité du script :** Appliquez des permissions restrictives pour protéger vos tokens Gotify :
-`chmod 700 /root/scripts/peertube-cleanup-classic.sh`
+   `chmod 700 /root/scripts/peertube-cleanup-classic.sh`
 3. **Planification (Crontab) :** `00 04 * * 0 /bin/bash /root/scripts/peertube-cleanup-classic.sh >> /var/log/peertube-cleanup-classic.log 2>&1`
 4. **Premier lancement :** faites toujours un premier test manuel (`sudo bash /root/scripts/peertube-cleanup-classic.sh`) avant de compter sur le cron. Le tout premier run peut supprimer un très grand nombre de fichiers si votre instance tourne depuis longtemps sans nettoyage régulier — c'est normal, les runs suivants seront bien plus légers.
 5. **Droits sudo :** le compte qui exécute le cron (souvent `root`) doit pouvoir faire `sudo -u peertube` sans mot de passe pour que le script fonctionne de façon non-interactive (vérifiez votre configuration `/etc/sudoers` ou `visudo` si besoin).
 
-* **Installation Docker :** Pour ceux qui utilisent Docker/docker-compose, consultez la page dédiée : [Maintenance PeerTube (Docker)](https://wiki.blablalinux.be/fr/maintenance-peertube-docker).
+- **Installation Docker :** Pour ceux qui utilisent Docker/docker-compose, consultez la page dédiée : [Maintenance PeerTube (Docker)](https://wiki.blablalinux.be/fr/maintenance-peertube-docker).
 
-[https://peertube.blablalinux.be/a/blablalinux/video-channels](https://peertube.blablalinux.be/a/blablalinux/video-channels)
+> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez l'ensemble de mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
