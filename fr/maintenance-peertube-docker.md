@@ -5,7 +5,7 @@ description: >-
   des fichiers distants et optimisation RAM avec notifications Gotify
   optionnelles.
 published: true
-date: '2026-11-15T00:18:32.055Z'
+date: '2026-12-04T22:42:24.166Z'
 tags:
   - docker
   - lxc
@@ -50,7 +50,7 @@ Voici les commandes officielles pour un nettoyage ponctuel. Elles s'exécutent v
 
 | Action | Commande officielle (manuelle, interactive) |
 | --- | --- |
-| **Prune (fichiers orphelins)** | `docker exec -i -u peertube peertube-peertube-1 npm run prune-storage` |
+| **Prune (fichiers orphelins local + S3)** | `docker exec -i -u peertube peertube-peertube-1 npm run prune-storage` |
 | **Nettoyage fichiers distants** | `docker exec -i -u peertube peertube-peertube-1 npm run house-keeping -- --delete-remote-files` |
 | **Régénérer les miniatures** | `docker exec -u peertube peertube-peertube-1 npm run regenerate-thumbnails` |
 
@@ -60,7 +60,7 @@ Voici les commandes officielles pour un nettoyage ponctuel. Elles s'exécutent v
 
 ## 3. Automatisation par script (avec Gotify optionnel)
 
-Ce script automatise les tâches de nettoyage recommandées, répond automatiquement à leurs confirmations interactives, redémarre le conteneur si nécessaire, et peut vous envoyer une notification détaillée via **Gotify** (nombre de fichiers supprimés + espace disque libéré).
+Ce script automatise les tâches de nettoyage recommandées (compatible **PeerTube 9.0+** avec stockage local et/ou S3/MinIO), répond automatiquement à leurs confirmations interactives, redémarre le conteneur si nécessaire, et peut vous envoyer une notification détaillée via **Gotify** (fichiers supprimés en local et sur S3 + espace disque local libéré).
 
 > 🔴 **Vous n'utilisez pas Gotify ?**
 > Laissez simplement les variables `GOTIFY_URL` et `GOTIFY_TOKEN` vides. Le script détectera l'absence de configuration et ignorera l'envoi des notifications sans générer d'erreur.
@@ -69,9 +69,10 @@ Ce script automatise les tâches de nettoyage recommandées, répond automatique
 
 ```bash
 #!/bin/bash
-# Script de maintenance PeerTube pour Docker
-# S'aligne sur les outils officiels (Server tools) de PeerTube >= 6.2
+# Script de maintenance PeerTube pour Docker (PeerTube >= 9.0 + Stockage S3/MinIO)
+# S'aligne sur les outils officiels (Server tools) de PeerTube
 # Auteur : Amaury aka BlablaLinux
+# v2.0 : adaptation PeerTube 9.0+ (comptage fichiers local + S3 et mesure data local)
 # v1.2 : notification Gotify enrichie (nb de fichiers supprimés + espace libéré)
 # v1.1 : fix confirmation interactive (y/N) jamais reçue par les scripts
 #        prune-storage / house-keeping quand lancés via docker exec sans -i
@@ -84,12 +85,12 @@ GOTIFY_TOKEN=""
 CONTAINER_NAME="peertube-peertube-1"
 LOGFILE="/var/log/peertube-cleanup.log"
 HOSTNAME=$(hostname)
-# Dossier cache PeerTube, pour mesurer l'espace libéré avant/après
-# Adaptez ce chemin à l'emplacement réel de votre docker-compose.yml
-CACHE_DIR="/root/peertube/docker-volume/data/cache"
+# Dossier de données local PeerTube, pour mesurer l'espace libéré avant/après
+# (en PeerTube 9.0+ avec S3, le cache est déporté sur le stockage objet)
+DATA_DIR="/root/peertube/docker-volume/data"
 
 # Redirection de toute la sortie vers le fichier journal
-exec 1>>$LOGFILE 2>&1
+exec 1>>"$LOGFILE" 2>&1
 
 # --- FONCTION DE NOTIFICATION GOTIFY ---
 send_gotify_notification() {
@@ -120,37 +121,38 @@ echo "Début de la maintenance PeerTube sur $HOSTNAME : $(date)"
 echo "======================================================"
 
 # 1. Vérification de la présence du conteneur
-if [ ! "$(docker ps -q -f name=$CONTAINER_NAME)" ]; then
+if [ ! "$(docker ps -q -f name=^/${CONTAINER_NAME}$)" ]; then
     MSG="Erreur : Le conteneur $CONTAINER_NAME est introuvable."
     echo "$MSG"
     send_gotify_notification "❌ PeerTube Cleanup ÉCHEC" "$MSG sur $HOSTNAME." 8
     exit 1
 fi
 
-# Mesure de la taille du cache avant nettoyage (en octets)
-CACHE_BEFORE=$(du -sb "$CACHE_DIR" 2>/dev/null | cut -f1)
+# Mesure de la taille du dossier data local avant nettoyage (en octets)
+SPACE_BEFORE=$(du -sb "$DATA_DIR" 2>/dev/null | cut -f1)
 
-# 2. Nettoyage du stockage (vidéos transcodées inutilisées ou fichiers orphelins)
+# 2. Nettoyage du stockage (fichiers orphelins en local et sur S3)
 # -i sur docker exec + "yes" pour répondre automatiquement "y" à la confirmation
 # interactive du script (sans -i, le stdin recevait un EOF immédiat => réponse
 # implicite "non" => rien n'était jamais supprimé, silencieusement)
 echo "--- Étape 1 : Nettoyage du stockage (Prune) ---"
-OUTPUT_PRUNE=$(yes | docker exec -i -u peertube $CONTAINER_NAME npm run prune-storage 2>&1)
+OUTPUT_PRUNE=$(yes | docker exec -i -u peertube "$CONTAINER_NAME" npm run prune-storage 2>&1)
 PRUNE_EXIT=$?
 echo "$OUTPUT_PRUNE"
 if [ $PRUNE_EXIT -ne 0 ]; then
     send_gotify_notification "⚠️ PeerTube Cleanup ALERTE" "Échec du nettoyage du stockage sur $HOSTNAME." 5
 fi
 
-# Extraction du nombre de fichiers filesystem supprimés
-# -m 1 : ne garder que la première occurrence (la ligne peut apparaître
-# deux fois dans la sortie : une fois en "?" question, une fois en "✔" réponse)
-PRUNE_FS_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '^\d+(?= filesystem files deleted)')
+# Extraction des compteurs local (filesystem) et S3 (object storage)
+PRUNE_FS_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '\d+(?= filesystem files deleted)')
 [ -z "$PRUNE_FS_COUNT" ] && PRUNE_FS_COUNT="0"
+
+PRUNE_S3_COUNT=$(echo "$OUTPUT_PRUNE" | grep -m 1 -oP '\d+(?= object storage files deleted)')
+[ -z "$PRUNE_S3_COUNT" ] && PRUNE_S3_COUNT="0"
 
 # 3. Suppression des fichiers distants (vignettes, avatars d'autres instances)
 echo "--- Étape 2 : Nettoyage des fichiers distants ---"
-OUTPUT_HK=$(yes | docker exec -i -u peertube $CONTAINER_NAME npm run house-keeping -- --delete-remote-files 2>&1)
+OUTPUT_HK=$(yes | docker exec -i -u peertube "$CONTAINER_NAME" npm run house-keeping -- --delete-remote-files 2>&1)
 HOUSEKEEPING_EXIT=$?
 echo "$OUTPUT_HK"
 
@@ -169,19 +171,20 @@ else
     # PeerTube recommande de redémarrer le conteneur après un run de
     # house-keeping --delete-remote-files
     echo "Redémarrage du conteneur $CONTAINER_NAME suite au house-keeping..."
-    docker restart $CONTAINER_NAME > /dev/null 2>&1
+    docker restart "$CONTAINER_NAME" > /dev/null 2>&1
     if [ $? -ne 0 ]; then
         send_gotify_notification "⚠️ PeerTube Cleanup ALERTE" "Échec du redémarrage de $CONTAINER_NAME après house-keeping sur $HOSTNAME." 5
     fi
 fi
 
-# Mesure de la taille du cache après nettoyage
-CACHE_AFTER=$(du -sb "$CACHE_DIR" 2>/dev/null | cut -f1)
-if [[ "$CACHE_BEFORE" =~ ^[0-9]+$ ]] && [[ "$CACHE_AFTER" =~ ^[0-9]+$ ]]; then
-    CACHE_FREED=$((CACHE_BEFORE - CACHE_AFTER))
-    CACHE_FREED_HUMAN=$(human_size "$CACHE_FREED")
+# Mesure de la taille du dossier data local après nettoyage
+SPACE_AFTER=$(du -sb "$DATA_DIR" 2>/dev/null | cut -f1)
+if [[ "$SPACE_BEFORE" =~ ^[0-9]+$ ]] && [[ "$SPACE_AFTER" =~ ^[0-9]+$ ]]; then
+    SPACE_FREED=$((SPACE_BEFORE - SPACE_AFTER))
+    [ "$SPACE_FREED" -lt 0 ] && SPACE_FREED=0
+    SPACE_FREED_HUMAN=$(human_size "$SPACE_FREED")
 else
-    CACHE_FREED_HUMAN="N/A"
+    SPACE_FREED_HUMAN="N/A"
 fi
 
 # 4. Optimisation RAM (Protection LXC)
@@ -205,9 +208,9 @@ else
     HK_SUMMARY="aucun fichier distant supprimé (ou déjà à jour)"
 fi
 
-DETAIL_MSG="Prune : ${PRUNE_FS_COUNT} fichiers orphelins supprimés.
+DETAIL_MSG="Prune : ${PRUNE_FS_COUNT} local, ${PRUNE_S3_COUNT} S3 supprimés.
 House-keeping : ${HK_SUMMARY}.
-Espace cache libéré : ${CACHE_FREED_HUMAN}."
+Espace disque local libéré : ${SPACE_FREED_HUMAN}."
 
 send_gotify_notification "✅ PeerTube Cleanup TERMINÉ" "$DETAIL_MSG" 4
 
@@ -223,8 +226,8 @@ exit 0
 `00 04 * * 0 /bin/bash /root/scripts/peertube-cleanup.sh >> /var/log/peertube-cleanup.log 2>&1`
 3. **Premier lancement :** faites toujours un premier test manuel (`sudo bash /root/scripts/peertube-cleanup.sh`) avant de compter sur le cron. Le tout premier run peut supprimer un très grand nombre de fichiers si votre instance tourne depuis longtemps sans nettoyage régulier — c'est normal, les runs suivants seront bien plus légers.
 
-* **Stockage :** Si vous fédérez beaucoup d'instances, surveillez votre dossier `./docker-volume/data`.
-* **Redondance :** Pensez à limiter l'espace alloué aux vidéos des autres instances dans l'interface d'administration de PeerTube (Configuration > VOD > Redondance).
-* **Installation classique :** Pour ceux qui n'utilisent pas Docker, consultez la page dédiée : [Maintenance PeerTube (installation classique)](https://wiki.blablalinux.be/fr/maintenance-peertube-installation-classique).
+- **Stockage :** Si vous fédérez beaucoup d'instances, surveillez votre dossier `./docker-volume/data` (ou votre bucket S3 si vous déportez le stockage).
+- **Redondance :** Pensez à limiter l'espace alloué aux vidéos des autres instances dans l'interface d'administration de PeerTube (Administration > Configuration > VOD > Redondance).
+- **Installation classique :** Pour ceux qui n'utilisent pas Docker, consultez la page dédiée : [Maintenance PeerTube (installation classique)](https://wiki.blablalinux.be/fr/maintenance-peertube-installation-classique).
 
-[https://peertube.blablalinux.be/a/blablalinux/video-channels](https://peertube.blablalinux.be/a/blablalinux/video-channels)
+> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez l'ensemble de mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
