@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-11-30T22:10:14.224Z'
+date: '2026-12-05T01:08:32.089Z'
 tags:
   - gardeticket
   - pwa
@@ -32,12 +32,14 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 ## Ce que fait GardeTicket
 
 - 🗂️ Séparer tes achats en deux espaces distincts : **🛡️ Garanties** (appareils et factures garantis, classables par catégorie) et **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois)
+- 📑 **Tickets multi-pages** : associer jusqu'à 6 photos ou factures PDF à un même achat (recadrage et rotation indépendants par page, navigation plein écran et partage groupé)
 - 📷 Photographier un ticket (recadrage automatique et filtre « scanner » noir et blanc activés par défaut pour des scans nets et légers) ou importer une facture PDF
+- 📄 **Export PDF récapitulatif SAV** (`📄 Dossier PDF`) : générer 100 % localement un dossier A4 aux couleurs du thème actif regroupant les informations de garantie, le numéro de série et l'ensemble des justificatifs du ticket
 - 📅 Calculer la fin de garantie (1, 2, 3, 5 ans ou à vie) et afficher des repères de couleur : vert, orange (moins de 3 mois), gris (expirée)
 - 🔔 Afficher un bandeau d'alerte avant l'expiration et créer un rappel dans ton agenda (fichier `.ics`), 30 jours avant la fin
 - 🔍 Retrouver un achat en combinant la recherche (objet, magasin, catégorie ou numéro de série), l'état de garantie et le filtre par catégorie
 - 📊 Consulter les statistiques détaillées de tes achats (onglets dédiés Garanties et Courses : montant total suivi, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, répartition par année, par catégorie et par magasin)
-- 📤 Partager le ticket ou la facture avec un service après-vente
+- 📤 Partager en un envoi toutes les photos ou factures PDF du ticket avec un service après-vente
 - 💾 Suivre tes modifications non sauvegardées (compteur et rappel doux), exporter tes tickets en local (`.json`), les envoyer vers ton cloud (`.txt`) et les restaurer sans doublons
 - 🎨 Choisir parmi 8 thèmes de couleurs, avec mode clair ou sombre automatique
 - 📴 Fonctionner même sans connexion internet
@@ -90,7 +92,7 @@ services:
     ports:
       - "8080:80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- [http://127.0.0.1/](http://127.0.0.1/) > /dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -188,7 +190,7 @@ git pull
 sudo bash deploy/install.sh --update
 ```
 
-> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v30`), sinon les téléphones garderont l'ancienne version.
+> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v36`), sinon les téléphones garderont l'ancienne version.
 
 ## Points importants
 
@@ -219,4 +221,4 @@ GardeTicket est un logiciel libre distribué sous licence **GNU AGPL v3**.
 
 ---
 
-> **Author**: this guide is proposed by **Amaury aka BlablaLinux**. Find all my services on [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
+> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez tous mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
