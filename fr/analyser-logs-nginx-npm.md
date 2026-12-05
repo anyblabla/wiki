@@ -4,7 +4,7 @@ description: >-
   Mettre en place un format de log étendu et utiliser un script Bash interactif
   pour repérer les bots, les scans et les anomalies HTTP.
 published: true
-date: '2026-12-05T20:31:56.853Z'
+date: '2026-12-05T20:33:52.889Z'
 tags:
   - nginx
   - npm
@@ -45,15 +45,26 @@ access_log /data/logs_geo/global_access_geo.log proxy_geo;
 
 ## Installation du script d'analyse
 
-Le script complet est disponible sur Opengist : [analyse-logs-npm](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm) (téléchargement direct : [analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh)).
+Le code complet est hébergé sur le [dépôt Opengist analyse-logs-npm](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm).
 
-### Téléchargement et mise en place
+> **Note :** Par mesure de sécurité contre le scraping, les requêtes directes via `curl` ou `wget` sont bloquées sur cette instance Opengist. Récupère le script via `git` ou depuis ton navigateur.
 
-Sur l'hôte ou dans le conteneur hébergeant les journaux :
+### Option 1 — Via Git
 
 ```bash
-curl -fsSL [https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh) -o /usr/local/bin/analyse-logs-npm.sh
-chmod +x /usr/local/bin/analyse-logs-npm.sh
+git clone [https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm.git](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm.git)
+sudo cp analyse-logs-npm/analyse-logs-npm.sh /usr/local/bin/analyse-logs-npm.sh
+sudo chmod +x /usr/local/bin/analyse-logs-npm.sh
+```
+
+### Option 2 — Téléchargement depuis le navigateur
+
+1. Récupère le fichier via le [lien de téléchargement direct de analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh).
+2. Déplace-le vers `/usr/local/bin/analyse-logs-npm.sh` et rends-le exécutable :
+
+```bash
+sudo mv ~/Téléchargements/analyse-logs-npm.sh /usr/local/bin/analyse-logs-npm.sh
+sudo chmod +x /usr/local/bin/analyse-logs-npm.sh
 ```
 
 ### Personnalisation
