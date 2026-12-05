@@ -4,7 +4,7 @@ description: >-
   Mettre en place un format de log étendu et utiliser un script Bash interactif
   pour repérer les bots, les scans et les anomalies HTTP.
 published: true
-date: '2026-12-05T20:33:52.889Z'
+date: '2026-12-05T20:36:57.612Z'
 tags:
   - nginx
   - npm
@@ -52,7 +52,7 @@ Le code complet est hébergé sur le [dépôt Opengist analyse-logs-npm](https:/
 ### Option 1 — Via Git
 
 ```bash
-git clone [https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm.git](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm.git)
+git clone https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm.git
 sudo cp analyse-logs-npm/analyse-logs-npm.sh /usr/local/bin/analyse-logs-npm.sh
 sudo chmod +x /usr/local/bin/analyse-logs-npm.sh
 ```
