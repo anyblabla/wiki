@@ -4,7 +4,7 @@ description: >-
   Mettre en place un format de log étendu et utiliser un script Bash interactif
   pour repérer les bots, les scans et les anomalies HTTP.
 published: true
-date: '2026-12-05T20:29:02.286Z'
+date: '2026-12-05T20:31:56.853Z'
 tags:
   - nginx
   - npm
@@ -45,14 +45,14 @@ access_log /data/logs_geo/global_access_geo.log proxy_geo;
 
 ## Installation du script d'analyse
 
-Le script complet est disponible sur Opengist : [analyse-logs-npm](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm) (fichier brut : [analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/raw/analyse-logs-npm.sh)).
+Le script complet est disponible sur Opengist : [analyse-logs-npm](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm) (téléchargement direct : [analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh)).
 
 ### Téléchargement et mise en place
 
 Sur l'hôte ou dans le conteneur hébergeant les journaux :
 
 ```bash
-curl -fsSL [https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/raw/analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/raw/analyse-logs-npm.sh) -o /usr/local/bin/analyse-logs-npm.sh
+curl -fsSL [https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh](https://opengist.blablalinux.be/BlablaLinux/analyse-logs-npm/download/HEAD/analyse-logs-npm.sh) -o /usr/local/bin/analyse-logs-npm.sh
 chmod +x /usr/local/bin/analyse-logs-npm.sh
 ```
 
