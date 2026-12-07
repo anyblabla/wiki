@@ -7,7 +7,7 @@ description: >-
   Whisper) dans un conteneur LXC Debian 13 sur Proxmox, avec pare-feu, réseau
   100 % local et mise à jour automatique.
 published: true
-date: '2026-12-07T23:42:19.076Z'
+date: '2026-12-07T23:44:39.852Z'
 tags:
   - peertube
   - runner
@@ -23,22 +23,24 @@ dateCreated: '2026-12-07T23:42:19.076Z'
 
 Déporter le transcodage vidéo (FFmpeg), la génération des storyboards et la transcription automatique (Whisper) vers un ou plusieurs conteneurs LXC dédiés permet de soulager complètement le serveur principal **PeerTube**. Ce dernier reste ainsi léger et disponible pour servir l'interface web, la fédération et le streaming.
 
-Ce guide détaille la mise en place complète d'un **PeerTube Runner** natif dans un conteneur **LXC Debian 13 (Trixie)** sous **Proxmox VE**, communiquant en réseau local derrière **Nginx Proxy Manager** et **AdGuard Home**.
+Ce guide détaille la mise en place complète d'un **PeerTube Runner** natif dans un conteneur **LXC Debian 13 (Trixie)** sous **Proxmox VE**, communiquant en réseau local derrière un reverse proxy (comme **Nginx Proxy Manager**) et un serveur DNS local (comme **AdGuard Home** ou **Pi-hole**).
 
 ---
 
 ## Prérequis et architecture
 
-* **Instance principale :** PeerTube v9 fonctionnel (dans cet exemple, hébergé sous Docker sur `https://peertube.blablalinux.be`).
-* **Reverse Proxy :** Nginx Proxy Manager (`192.168.2.210`) avec prise en charge des WebSockets activée.
-* **DNS local :** Une réécriture DNS sur AdGuard Home faisant pointer le domaine PeerTube vers l'IP locale du reverse proxy (`192.168.2.210`) afin que les transferts vidéo restent en 100 % LAN.
+Avant de commencer, voici les éléments utilisés comme exemples dans ce guide et les valeurs que vous devrez adapter à votre infrastructure :
+
+* **Instance principale :** PeerTube v9 fonctionnel (dans les exemples ci-dessous : `https://peertube.exemple.tld` — à remplacer par votre propre domaine).
+* **Reverse Proxy :** Nginx Proxy Manager ou équivalent (exemple d'IP locale : `192.168.1.10`) avec prise en charge des WebSockets activée.
+* **DNS local (recommandé) :** Une réécriture DNS sur votre serveur DNS local faisant pointer votre domaine PeerTube vers l'IP locale du reverse proxy (`192.168.1.10`) afin que les transferts de fichiers vidéo restent en 100 % LAN sans rebondir par votre routeur.
 * **Conteneur LXC cible :** Debian 13 (Trixie) non privilégié, dimensionné selon la puissance souhaitée (par exemple : **4 vCPU**, **4 Go de RAM**, **20 Go de disque**).
 
 ---
 
 ## 1. Préparer le système et installer les dépendances
 
-Connecte-toi en `root` sur le nouveau conteneur LXC Debian 13, mets à jour le système et installe les paquets nécessaires (`ffmpeg`, `sudo`, `pipx`, etc.) :
+Connectez-vous en `root` sur votre nouveau conteneur LXC Debian 13, mettez à jour le système et installez les paquets nécessaires (`ffmpeg`, `sudo`, `pipx`, etc.) :
 
 ```bash
 apt update && apt upgrade -y
@@ -47,14 +49,14 @@ apt install -y curl ffmpeg ca-certificates gnupg sudo pipx
 
 ### Installer Node.js 22 (LTS)
 
-PeerTube Runner nécessite Node.js 22 ou supérieur. Installe-le depuis le dépôt officiel NodeSource :
+PeerTube Runner nécessite Node.js 22 ou supérieur. Installez-le depuis le dépôt officiel NodeSource :
 
 ```bash
 curl -fsSL [https://deb.nodesource.com/setup_22.x](https://deb.nodesource.com/setup_22.x) | bash -
 apt install -y nodejs
 ```
 
-Vérifie les versions installées :
+Vérifiez les versions installées :
 
 ```bash
 node -v
@@ -63,7 +65,7 @@ ffmpeg -version
 
 ### Installer Whisper pour la transcription automatique
 
-Pour déporter également la génération des sous-titres (`whisper-ctranslate2`), installe le paquet globalement via `pipx` :
+Pour déporter également la génération des sous-titres (`whisper-ctranslate2`), installez le paquet globalement via `pipx` :
 
 ```bash
 PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install whisper-ctranslate2
@@ -71,7 +73,7 @@ PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install whisper-ctranslate2
 
 ### Installer PeerTube Runner
 
-Installe le paquet officiel `@peertube/peertube-runner` globalement avec `npm` :
+Installez le paquet officiel `@peertube/peertube-runner` globalement avec `npm` :
 
 ```bash
 npm install -g @peertube/peertube-runner
@@ -81,13 +83,13 @@ npm install -g @peertube/peertube-runner
 
 ## 2. Créer l'utilisateur dédié et le service Systemd
 
-Pour des raisons de sécurité, le runner tourne sous un compte système dédié sans privilèges `root`. Crée l'utilisateur `prunner` et son répertoire de travail `/srv/prunner` :
+Pour des raisons de sécurité, le runner doit tourner sous un compte système dédié sans privilèges `root`. Créez l'utilisateur `prunner` et son répertoire de travail `/srv/prunner` :
 
 ```bash
 useradd -m -d /srv/prunner -s /bin/bash prunner
 ```
 
-Crée ensuite le fichier de service `/etc/systemd/system/prunner.service` :
+Créez ensuite le fichier de service `/etc/systemd/system/prunner.service` :
 
 ```bash
 cat << 'EOF' > /etc/systemd/system/prunner.service
@@ -118,7 +120,7 @@ WantedBy=multi-user.target
 EOF
 ```
 
-Recharge systemd, active le service au démarrage et lance-le **avant** d'enregistrer le runner (le démon doit être actif pour créer son socket local) :
+Rechargez systemd, activez le service au démarrage et lancez-le **avant** d'enregistrer le runner (le démon doit être actif pour créer son socket local) :
 
 ```bash
 systemctl daemon-reload
@@ -132,35 +134,38 @@ systemctl status prunner.service --no-pager
 
 ### Activer les runners distants dans l'interface web
 
-Connecte-toi avec ton compte administrateur sur ton instance PeerTube et active la délégation des tâches dans **Administration → Paramètres → Configuration** :
+Connectez-vous avec un compte administrateur sur votre instance PeerTube et activez la délégation des tâches dans **Administration → Paramètres → Configuration** :
 
-1. **Général :** coche **Permettre aux encodeurs distants de générer des storyboards** et **Activer les runners distants pour la transcription**, puis clique sur **Enregistrer**.
-2. **VOD :** coche **Activer les encodeurs distants pour le transcodage de la VOD** (ainsi que pour le Studio vidéo si utilisé), puis clique sur **Enregistrer**.
-3. **Direct :** coche **Activer les encodeurs distants pour le transcodage des flux en direct** si tu fais du streaming live.
+1. **Général :** cochez **Permettre aux encodeurs distants de générer des storyboards** et **Activer les runners distants pour la transcription**, puis cliquez sur **Enregistrer**.
+2. **VOD :** cochez **Activer les encodeurs distants pour le transcodage de la VOD** (ainsi que pour le Studio vidéo si utilisé), puis cliquez sur **Enregistrer**.
+3. **Direct :** cochez **Activer les encodeurs distants pour le transcodage des flux en direct** si vous utilisez le streaming live.
 
 ### Générer un jeton d'inscription
 
-1. Va dans **Administration → Paramètres → Runners → Jetons d'inscription**.
-2. Clique sur **Générer un jeton** et copie la chaîne générée (format `ptrrt-...`). Un même jeton reste valide sans limite de temps et peut servir pour plusieurs runners.
+1. Allez dans **Administration → Paramètres → Runners → Jetons d'inscription**.
+2. Cliquez sur **Générer un jeton** et copiez la chaîne générée (au format `ptrrt-...`). Un même jeton reste valide sans limite de temps et peut être réutilisé pour plusieurs runners.
 
 ### Enregistrer le LXC auprès de l'instance
 
-Sur le terminal de ton LXC, lance la commande d'enregistrement avec l'utilisateur `prunner` en adaptant l'URL, le jeton et le nom du runner :
+Sur le terminal de votre LXC, lancez la commande d'enregistrement avec l'utilisateur `prunner` en remplaçant :
+* `https://peertube.exemple.tld` par l'URL de votre instance PeerTube ;
+* `ptrrt-VOTRE-JETON-ICI` par le jeton copié à l'étape précédente ;
+* `peertube-runner-lxc` par le nom de votre choix pour identifier ce runner.
 
 ```bash
 sudo -u prunner peertube-runner register \
-  --url [https://peertube.blablalinux.be](https://peertube.blablalinux.be) \
+  --url [https://peertube.exemple.tld](https://peertube.exemple.tld) \
   --registration-token ptrrt-VOTRE-JETON-ICI \
   --runner-name "peertube-runner-lxc"
 ```
 
-Le terminal affiche `PeerTube instance registered`. Ton LXC apparaît immédiatement en ligne dans **Administration → Paramètres → Runners → Encodeurs distants**.
+Le terminal affiche `PeerTube instance registered`. Votre LXC apparaît immédiatement en ligne dans **Administration → Paramètres → Runners → Encodeurs distants**.
 
 ---
 
 ## 4. Ajuster la configuration (`config.toml`)
 
-Au premier démarrage, le service génère son fichier de configuration dans `/srv/prunner/.config/peertube-runner-nodejs/default/config.toml`. Tu peux adapter le nombre de tâches parallèles et de threads CPU selon les ressources allouées à ton LXC (ici pour 4 vCPU) :
+Au premier démarrage, le service génère son fichier de configuration dans `/srv/prunner/.config/peertube-runner-nodejs/default/config.toml`. Adaptez le nombre de tâches parallèles (`concurrency`) et de threads CPU (`threads`) selon les ressources allouées à votre LXC (par exemple `concurrency = 2` et `threads = 2` pour un conteneur de 4 vCPU) :
 
 ```toml
 [jobs]
@@ -175,14 +180,14 @@ engine = "whisper-ctranslate2"
 model = "small"
 
 [[registeredInstances]]
-url = "[https://peertube.blablalinux.be](https://peertube.blablalinux.be)"
+url = "[https://peertube.exemple.tld](https://peertube.exemple.tld)"
 runnerToken = "ptrt-..."
 runnerName = "peertube-runner-lxc"
 ```
 
 *(Note : lors de la toute première transcription, `whisper-ctranslate2` télécharge automatiquement le modèle `small` (~460 Mo) dans `/srv/prunner/.cache/`).*
 
-Après toute modification du fichier `config.toml`, redémarre le démon :
+Après toute modification du fichier `config.toml`, redémarrez le démon :
 
 ```bash
 systemctl restart prunner.service
@@ -194,17 +199,17 @@ systemctl restart prunner.service
 
 ### Vérifier le trajet 100 % LAN
 
-Le runner télécharge les fichiers sources bruts et renvoie les vidéos encodées via l'URL HTTPS enregistrée. Vérifie que le conteneur résout bien ton domaine vers l'IP locale de Nginx Proxy Manager (via AdGuard Home) afin d'éviter tout rebond par ton routeur :
+Le runner télécharge les fichiers sources bruts et renvoie les vidéos encodées via l'URL HTTPS enregistrée. Vérifiez que le conteneur résout bien votre domaine vers l'IP locale de votre reverse proxy (via votre serveur DNS local) afin d'éviter que les gros transferts vidéo ne sortent sur Internet ou ne rebondissent sur votre routeur :
 
 ```bash
-getent hosts peertube.blablalinux.be
+getent hosts peertube.exemple.tld
 ```
 
-La commande doit retourner l'adresse IP locale de ton reverse proxy (ex. `192.168.2.210`).
+La commande doit retourner l'adresse IP locale de votre reverse proxy (par exemple `192.168.1.10`) et non votre IP publique.
 
-### Règles Nginx Proxy Manager
+### Règles du Reverse Proxy (Nginx Proxy Manager)
 
-Sur l'hôte proxy de ton instance PeerTube dans Nginx Proxy Manager, assure-toi que l'option **Prise en charge de WebSockets** est activée et que la configuration avancée autorise les gros transferts sans timeout :
+Sur l'hôte proxy de votre instance PeerTube, assurez-vous que l'option **Prise en charge de WebSockets** est activée et que la configuration avancée autorise les gros envois de fichiers sans interruption (timeout) :
 
 ```nginx
 proxy_request_buffering off;
@@ -220,14 +225,14 @@ send_timeout 600s;
 
 Le runner fonctionne uniquement en mode client (connexions sortantes) et n'ouvre **aucun port réseau entrant** :
 
-* **Trafic entrant (`IN`) :** tout bloquer par défaut (`DROP`), en n'autorisant que le **port SSH (TCP 22)** depuis ton réseau local ou ton VPN WireGuard (et éventuellement ICMP pour la supervision Uptime Kuma).
-* **Trafic sortant (`OUT`) :** tout autoriser (`ACCEPT`) pour permettre les connexions HTTPS (`TCP 443`) vers ton reverse proxy et les mises à jour.
+* **Trafic entrant (`IN`) :** tout bloquer par défaut (`DROP`), en n'autorisant que le **port SSH (TCP 22)** depuis votre réseau local ou votre VPN (et éventuellement ICMP pour votre outil de supervision).
+* **Trafic sortant (`OUT`) :** tout autoriser (`ACCEPT`) pour permettre les connexions HTTPS (`TCP 443`) vers votre reverse proxy et le téléchargement des mises à jour.
 
 ---
 
 ## 6. Automatiser les mises à jour (Script Bash)
 
-Pour maintenir `@peertube/peertube-runner` et `whisper-ctranslate2` à jour sans interrompre un encodage en cours, crée le script idempotent `/root/scripts/update-runner.sh` :
+Pour maintenir `@peertube/peertube-runner` et `whisper-ctranslate2` à jour sans interrompre un encodage en cours, créez le script idempotent `/root/scripts/update-runner.sh` :
 
 ```bash
 mkdir -p /root/scripts
@@ -300,7 +305,7 @@ EOF
 chmod +x /root/scripts/update-runner.sh
 ```
 
-Planifie son exécution hebdomadaire dans la crontab (par exemple chaque samedi à 12h00) :
+Planifiez son exécution hebdomadaire dans la crontab (par exemple chaque samedi à 12h00) :
 
 ```bash
 (crontab -l 2>/dev/null; echo "0 12 * * 6 /root/scripts/update-runner.sh >> /var/log/update-runner.log 2>&1") | crontab -
@@ -310,21 +315,25 @@ Planifie son exécution hebdomadaire dans la crontab (par exemple chaque samedi 
 
 ## 7. Déployer d'autres runners par clonage sur Proxmox
 
-Il n'y a aucune limite au nombre de runners connectés à une instance PeerTube. Pour ajouter un second runner sur un autre nœud de ton cluster Proxmox (par exemple en clonant le conteneur `187` vers un conteneur `189` sur le nœud `pvenocl4`) :
+Il n'y a aucune limite au nombre de runners connectés à une instance PeerTube. Pour ajouter un second runner sur un autre nœud de votre infrastructure Proxmox, adaptez les variables suivantes dans les commandes ci-dessous :
+* `<ID_SOURCE>` : l'identifiant du conteneur LXC runner existant (ex. `187`) ;
+* `<NOUVEL_ID>` : l'identifiant du futur clone (ex. `189`) ;
+* `<NOEUD_CIBLE>` : le nom du nœud Proxmox de destination (ex. `pve2`) ;
+* `<NOUVELLE_IP>` et `<PASSERELLE>` : la nouvelle adresse IPv4 fixe en notation CIDR et la passerelle de votre réseau (ex. `192.168.1.51/24` et `192.168.1.1`).
 
 1. **Cloner le conteneur depuis le nœud Proxmox source :**
 
 ```bash
-pct stop 187
-pct clone 187 189 --full --hostname peertube-runner-2 --target pvenocl4
-pct set 189 --net0 name=eth0,bridge=vmbr0,ip=192.168.2.126/24,gw=192.168.2.1,firewall=1
-pct start 187
-pct start 189
+pct stop <ID_SOURCE>
+pct clone <ID_SOURCE> <NOUVEL_ID> --full --hostname peertube-runner-2 --target <NOEUD_CIBLE>
+pct set <NOUVEL_ID> --net0 name=eth0,bridge=vmbr0,ip=<NOUVELLE_IP>,gw=<PASSERELLE>,firewall=1
+pct start <ID_SOURCE>
+pct start <NOUVEL_ID>
 ```
 
 2. **Réinitialiser l'identité du clone et l'enregistrer sous un nouveau nom :**
 
-Dans le terminal du nouveau LXC (`189`), supprime l'ancienne configuration contenant le jeton du premier runner, régénère l'identifiant machine et enregistre ce second nœud :
+Dans le terminal du nouveau LXC (`<NOUVEL_ID>`), supprimez l'ancienne configuration contenant le jeton d'authentification du premier runner, régénérez l'identifiant machine et enregistrez ce second nœud avec un nom distinct :
 
 ```bash
 systemctl stop prunner.service
@@ -337,7 +346,7 @@ rm -f /etc/ssh/ssh_host_* && dpkg-reconfigure openssh-server
 systemctl start prunner.service
 sleep 2
 sudo -u prunner peertube-runner register \
-  --url [https://peertube.blablalinux.be](https://peertube.blablalinux.be) \
+  --url [https://peertube.exemple.tld](https://peertube.exemple.tld) \
   --registration-token ptrrt-VOTRE-JETON-ICI \
   --runner-name "peertube-runner-lxc-2"
 ```
