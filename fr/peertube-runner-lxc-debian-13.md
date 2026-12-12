@@ -7,7 +7,7 @@ description: >-
   Whisper) dans un conteneur LXC Debian 13 sur Proxmox, avec pare-feu, réseau
   100 % local et mise à jour automatique.
 published: true
-date: '2026-12-07T23:44:39.852Z'
+date: '2026-12-12T16:44:16.910Z'
 tags:
   - peertube
   - runner
@@ -31,10 +31,10 @@ Ce guide détaille la mise en place complète d'un **PeerTube Runner** natif dan
 
 Avant de commencer, voici les éléments utilisés comme exemples dans ce guide et les valeurs que vous devrez adapter à votre infrastructure :
 
-* **Instance principale :** PeerTube v9 fonctionnel (dans les exemples ci-dessous : `https://peertube.exemple.tld` — à remplacer par votre propre domaine).
-* **Reverse Proxy :** Nginx Proxy Manager ou équivalent (exemple d'IP locale : `192.168.1.10`) avec prise en charge des WebSockets activée.
-* **DNS local (recommandé) :** Une réécriture DNS sur votre serveur DNS local faisant pointer votre domaine PeerTube vers l'IP locale du reverse proxy (`192.168.1.10`) afin que les transferts de fichiers vidéo restent en 100 % LAN sans rebondir par votre routeur.
-* **Conteneur LXC cible :** Debian 13 (Trixie) non privilégié, dimensionné selon la puissance souhaitée (par exemple : **4 vCPU**, **4 Go de RAM**, **20 Go de disque**).
+- **Instance principale :** PeerTube v9 fonctionnel (dans les exemples ci-dessous : `https://peertube.exemple.tld` — à remplacer par votre propre domaine).
+- **Reverse Proxy :** Nginx Proxy Manager ou équivalent (exemple d'IP locale : `192.168.1.10`) avec prise en charge des WebSockets activée.
+- **DNS local (recommandé) :** Une réécriture DNS sur votre serveur DNS local faisant pointer votre domaine PeerTube vers l'IP locale du reverse proxy (`192.168.1.10`) afin que les transferts de fichiers vidéo restent en 100 % LAN sans rebondir par votre routeur.
+- **Conteneur LXC cible :** Debian 13 (Trixie) non privilégié, dimensionné selon la puissance souhaitée (par exemple : **4 vCPU**, **4 Go de RAM**, **20 Go de disque**).
 
 ---
 
@@ -89,7 +89,9 @@ Pour des raisons de sécurité, le runner doit tourner sous un compte système d
 useradd -m -d /srv/prunner -s /bin/bash prunner
 ```
 
-Créez ensuite le fichier de service `/etc/systemd/system/prunner.service` :
+Créez ensuite le fichier de service `/etc/systemd/system/prunner.service`.
+
+> **Note réseau (Dual-Stack IPv4/IPv6 SLAAC) :** Sur un conteneur LXC configuré en IPv6 automatique (SLAAC), le démon peut démarrer une fraction de seconde avant que l'adresse IPv6 globale ne soit validée (fin de l'état `tentative`) et que la route par défaut ne soit reçue. Sans attente, Node.js bascule immédiatement sur l'IPv4 publique. La directive `ExecStartPre` ci-dessous patiente jusqu'à 20 secondes que l'IPv6 soit pleinement routable avant de lancer le runner (et poursuit normalement si votre réseau n'utilise que l'IPv4).
 
 ```bash
 cat << 'EOF' > /etc/systemd/system/prunner.service
@@ -102,6 +104,7 @@ Wants=network-online.target
 Type=simple
 User=prunner
 Group=prunner
+ExecStartPre=/bin/sh -c 'i=0; while [ "$i" -lt 20 ]; do ip -6 addr show dev eth0 scope global | grep -v tentative | grep -q inet6 && ip -6 route show default | grep -q default && exit 0; sleep 1; i=$((i+1)); done; exit 0'
 ExecStart=/usr/bin/peertube-runner server
 WorkingDirectory=/srv/prunner
 SyslogIdentifier=prunner
@@ -148,9 +151,9 @@ Connectez-vous avec un compte administrateur sur votre instance PeerTube et acti
 ### Enregistrer le LXC auprès de l'instance
 
 Sur le terminal de votre LXC, lancez la commande d'enregistrement avec l'utilisateur `prunner` en remplaçant :
-* `https://peertube.exemple.tld` par l'URL de votre instance PeerTube ;
-* `ptrrt-VOTRE-JETON-ICI` par le jeton copié à l'étape précédente ;
-* `peertube-runner-lxc` par le nom de votre choix pour identifier ce runner.
+- `https://peertube.exemple.tld` par l'URL de votre instance PeerTube ;
+- `ptrrt-VOTRE-JETON-ICI` par le jeton copié à l'étape précédente ;
+- `peertube-runner-lxc` par le nom de votre choix pour identifier ce runner.
 
 ```bash
 sudo -u prunner peertube-runner register \
@@ -225,8 +228,8 @@ send_timeout 600s;
 
 Le runner fonctionne uniquement en mode client (connexions sortantes) et n'ouvre **aucun port réseau entrant** :
 
-* **Trafic entrant (`IN`) :** tout bloquer par défaut (`DROP`), en n'autorisant que le **port SSH (TCP 22)** depuis votre réseau local ou votre VPN (et éventuellement ICMP pour votre outil de supervision).
-* **Trafic sortant (`OUT`) :** tout autoriser (`ACCEPT`) pour permettre les connexions HTTPS (`TCP 443`) vers votre reverse proxy et le téléchargement des mises à jour.
+- **Trafic entrant (`IN`) :** tout bloquer par défaut (`DROP`), en n'autorisant que le **port SSH (TCP 22)** depuis votre réseau local ou votre VPN (et éventuellement ICMP pour votre outil de supervision).
+- **Trafic sortant (`OUT`) :** tout autoriser (`ACCEPT`) pour permettre les connexions HTTPS (`TCP 443`) vers votre reverse proxy et le téléchargement des mises à jour.
 
 ---
 
@@ -316,20 +319,22 @@ Planifiez son exécution hebdomadaire dans la crontab (par exemple chaque samedi
 ## 7. Déployer d'autres runners par clonage sur Proxmox
 
 Il n'y a aucune limite au nombre de runners connectés à une instance PeerTube. Pour ajouter un second runner sur un autre nœud de votre infrastructure Proxmox, adaptez les variables suivantes dans les commandes ci-dessous :
-* `<ID_SOURCE>` : l'identifiant du conteneur LXC runner existant (ex. `187`) ;
-* `<NOUVEL_ID>` : l'identifiant du futur clone (ex. `189`) ;
-* `<NOEUD_CIBLE>` : le nom du nœud Proxmox de destination (ex. `pve2`) ;
-* `<NOUVELLE_IP>` et `<PASSERELLE>` : la nouvelle adresse IPv4 fixe en notation CIDR et la passerelle de votre réseau (ex. `192.168.1.51/24` et `192.168.1.1`).
+- `<ID_SOURCE>` : l'identifiant du conteneur LXC runner existant (ex. `187`) ;
+- `<NOUVEL_ID>` : l'identifiant du futur clone (ex. `189`) ;
+- `<NOEUD_CIBLE>` : le nom du nœud Proxmox de destination (ex. `pve2`) ;
+- `<NOUVELLE_IP>` et `<PASSERELLE>` : la nouvelle adresse IPv4 fixe en notation CIDR et la passerelle de votre réseau (ex. `192.168.1.51/24` et `192.168.1.1`).
 
 1. **Cloner le conteneur depuis le nœud Proxmox source :**
 
 ```bash
 pct stop <ID_SOURCE>
 pct clone <ID_SOURCE> <NOUVEL_ID> --full --hostname peertube-runner-2 --target <NOEUD_CIBLE>
-pct set <NOUVEL_ID> --net0 name=eth0,bridge=vmbr0,ip=<NOUVELLE_IP>,gw=<PASSERELLE>,firewall=1
+pct set <NOUVEL_ID> --net0 name=eth0,bridge=vmbr0,ip=<NOUVELLE_IP>,gw=<PASSERELLE>,ip6=auto,firewall=1
 pct start <ID_SOURCE>
 pct start <NOUVEL_ID>
 ```
+
+*(Note : retirez `,ip6=auto` de la commande `pct set` si votre réseau local n'utilise pas IPv6).*
 
 2. **Réinitialiser l'identité du clone et l'enregistrer sous un nouveau nom :**
 
