@@ -5,7 +5,7 @@ description: >-
   VE pour automatiser la mise à jour des machines virtuelles (VMs) et des
   conteneurs (LXC) basés sur Debian/Ubuntu.
 published: true
-date: '2026-11-02T23:20:50.570Z'
+date: '2026-12-13T13:10:27.237Z'
 tags:
   - lxc
   - proxmox
@@ -21,8 +21,8 @@ dateCreated: '2025-10-26T16:38:37.191Z'
 
 Les scripts sont disponibles sur les deux dépôts suivants :
 
-* **GitHub :** https://github.com/anyblabla/proxmox-update-scripts
-* **Gitea BlablaLinux :** https://gitea.blablalinux.be/blablalinux/proxmox-update-scripts
+- **GitHub :** https://github.com/anyblabla/proxmox-update-scripts
+- **Gitea BlablaLinux :** https://gitea.blablalinux.be/blablalinux/proxmox-update-scripts
 
 Le dépôt **Gitea est synchronisé avec le dépôt GitHub**.
 
@@ -51,11 +51,13 @@ apt-get install curl -y
 
 ### 2. Notifications Gotify — entièrement optionnelles
 
-Les deux scripts intègrent un envoi de notification [Gotify](https://gotify.net/) en fin d'exécution (mise à jour effectuée, échec, ou simple "RAS"). **Ce n'est pas une dépendance technique** : la mise à jour des VMs/LXC fonctionne indépendamment de Gotify.
+Les deux scripts intègrent un envoi de notification [Gotify](https://gotify.net/) en fin d'exécution (mise à jour effectuée, redémarrage, échec, ou simple "RAS") en précisant systématiquement le nom du nœud Proxmox concerné (`hostname`). En cas d'indisponibilité temporaire de Gotify ou du reverse proxy (par exemple lors du redémarrage d'un conteneur pendant la maintenance), `curl` effectue automatiquement jusqu'à **6 tentatives espacées de 10 secondes**.
+
+**Ce n'est pas une dépendance technique** : la mise à jour des VMs/LXC fonctionne indépendamment de Gotify.
 
 Un interrupteur `ENABLE_GOTIFY` est prévu en tête de chaque script :
 
-- **`ENABLE_GOTIFY=true`** (par défaut) : renseignez `GOTIFY_URL` (ex : `https://gotify.mondomaine.com`) et `GOTIFY_TOKEN` (le jeton de votre application Gotify).
+- **`ENABLE_GOTIFY=true`** (par défaut) : renseignez `GOTIFY_URL` (ex : `https://gotify.votre-domaine.tld`) et `GOTIFY_TOKEN` (le jeton de votre application Gotify).
 - **`ENABLE_GOTIFY=false`** : aucune notification n'est envoyée, aucun appel réseau n'est tenté — inutile de toucher aux deux autres variables.
 
 -----
@@ -70,7 +72,7 @@ Ce script utilise l'agent invité (`qm guest exec`) pour vérifier, mettre à jo
 nano /usr/local/bin/update_vms.sh
 ```
 
-⚠️ Si vous utilisez Gotify, remplacez `VOTRE_URL_GOTIFY` et `VOTRE_TOKEN_GOTIFY` par vos propres valeurs. Sinon, laissez `ENABLE_GOTIFY=false`.
+⚠️ Si vous utilisez Gotify, remplacez `https://gotify.votre-domaine.tld` et `VOTRE_TOKEN_GOTIFY` par vos propres valeurs. Sinon, laissez `ENABLE_GOTIFY=false`.
 
 ```bash
 #!/bin/bash
@@ -89,6 +91,7 @@ GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 LOGFILE="/var/log/update_vms_cron.log"
 EXCLUDED_VMS="" # IDs de VMs à exclure (séparés par des espaces)
 TARGET_VMID="$1" # Optionnel : ./update_vms.sh <VMID> pour tester sur une seule VM (cron = sans argument = toutes les VMs)
+NODE_NAME=$(hostname)
 SUCCESS_COUNT=0
 FAILURE_COUNT=0
 UPDATED_VMS_COUNT=0 # Compteur de VMs qui ont réellement eu des MAJ
@@ -97,7 +100,7 @@ REBOOT_LIST=""
 # Redirection vers le log
 exec 1>>$LOGFILE 2>&1
 
-# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA) ---
+# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA AVEC RÉESSAI) ---
 send_gotify_notification() {
     if [ "$ENABLE_GOTIFY" != "true" ]; then
         return 0
@@ -105,10 +108,15 @@ send_gotify_notification() {
     local title="$1"
     local message="$2"
     local priority="$3"
-    curl -k -s -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
+    if curl -k -s --fail --retry 6 --retry-delay 10 --retry-all-errors \
+        -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
         -F "title=$title" \
         -F "message=$message" \
-        -F "priority=$priority" > /dev/null 2>&1
+        -F "priority=$priority" > /dev/null 2>&1; then
+        echo "Notification Gotify envoyée avec succès (priorité $priority)."
+    else
+        echo "[ERREUR] Échec de l'envoi de la notification Gotify après plusieurs tentatives."
+    fi
 }
 
 echo "=================================================="
@@ -161,7 +169,7 @@ do
     # 1. Vérification s'il y a des mises à jour disponibles (Simulation)
     echo "    - Simulation des mises à jour..."
     RAW_OUTPUT=$(/usr/sbin/qm guest exec $VMID --timeout 60 /bin/bash -- -c "$UPDATE_COMMAND_DRY_RUN" 2>/dev/null)
-    
+
     # Extraction ciblée du nombre après "VAL:"
     APT_UPDATES_COUNT=$(echo "$RAW_OUTPUT" | grep -oP 'VAL:\K[0-9]+')
 
@@ -241,11 +249,11 @@ do
 
         if [[ "$REBOOT_CHECK_OUTPUT" == *"REBOOT_YES"* ]]; then
             echo "    [ALERTE] Redémarrage nécessaire pour la VM $VMID. Redémarrage en cours..."
-            
+
             if [ -z "$REBOOT_LIST" ]; then
                 REBOOT_LIST="$VMID"
             else
-                REBOOT_LIST="$REBOOT_LIST, $VMID"
+                REBOOT_LIST="$REBOOT_LIST,$VMID"
             fi
 
             # 4. Redémarrage sécurisé
@@ -279,25 +287,24 @@ echo "=================================================="
 TOTAL_VMS_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
-    TITLE="❌ VMs Update ÉCHEC(s) sur $HOSTNAME"
+    TITLE="❌ VMs Update ÉCHEC(s) sur $NODE_NAME"
     MESSAGE="$FAILURE_COUNT VMs sur $TOTAL_VMS_PROCESSED ont rencontré une ERREUR. $SUCCESS_COUNT VMs mises à jour. Redémarrées : $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
-    TITLE="⚠️ VMs Update Succès & Redémarrage(s)"
+    TITLE="⚠️ VMs Update Succès & Redémarrage(s) sur $NODE_NAME"
     MESSAGE="$UPDATED_VMS_COUNT VMs mises à jour. Redémarrage effectué sur : $REBOOT_LIST"
     PRIORITY=6
 elif [ $UPDATED_VMS_COUNT -gt 0 ]; then
-    TITLE="✅ VMs Update SUCCÈS sur $HOSTNAME"
+    TITLE="✅ VMs Update SUCCÈS sur $NODE_NAME"
     MESSAGE="$UPDATED_VMS_COUNT VMs mises à jour. Aucune VM n'a nécessité de redémarrage."
     PRIORITY=4
 else
-    TITLE="✅ VMs Update — RAS sur $HOSTNAME"
+    TITLE="✅ VMs Update — RAS sur $NODE_NAME"
     MESSAGE="Script exécuté avec succès. Aucune mise à jour nécessaire, aucune erreur."
     PRIORITY=2
 fi
 
 send_gotify_notification "$TITLE" "$MESSAGE" $PRIORITY
-echo "Notification Gotify envoyée (priorité $PRIORITY)."
 
 exec 1>&- 2>&-
 exit 0
@@ -321,14 +328,14 @@ Ce script utilise l'outil `pct` pour vérifier, mettre à jour, et redémarrer d
 nano /usr/local/bin/update_lxcs.sh
 ```
 
-⚠️ Si vous utilisez Gotify, remplacez `VOTRE_URL_GOTIFY` et `VOTRE_TOKEN_GOTIFY` par vos propres valeurs. Sinon, laissez `ENABLE_GOTIFY=false`.
+⚠️ Si vous utilisez Gotify, remplacez `https://gotify.votre-domaine.tld` et `VOTRE_TOKEN_GOTIFY` par vos propres valeurs. Sinon, laissez `ENABLE_GOTIFY=false`.
 
 ```bash
 #!/bin/bash
 #
 # SCRIPT : update_lxcs.sh
 # OBJECTIF : Mettre à jour tous les conteneurs LXC Debian/Ubuntu en cours d'exécution
-#
+# AUTEUR : Amaury aka BlablaLinux
 # ==============================================================================
 
 # --- PARAMÈTRES DE GOTIFY ---
@@ -340,6 +347,7 @@ GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 LOGFILE="/var/log/update_lxcs_cron.log"
 EXCLUDED_CTIDS="" # CTIDs à exclure (séparés par des espaces)
 TARGET_CTID="$1" # Optionnel : ./update_lxcs.sh <CTID> pour tester sur un seul LXC (cron = sans argument = tous les LXCs)
+NODE_NAME=$(hostname)
 SUCCESS_COUNT=0
 FAILURE_COUNT=0
 UPDATED_CT_COUNT=0 # Nouveau compteur pour les CT qui ont réellement eu des MAJ
@@ -347,7 +355,7 @@ REBOOT_LIST=""
 
 exec 1>>$LOGFILE 2>&1
 
-# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA) ---
+# --- FONCTION DE NOTIFICATION GOTIFY (MÉTHODE FORM-DATA AVEC RÉESSAI) ---
 send_gotify_notification() {
     if [ "$ENABLE_GOTIFY" != "true" ]; then
         return 0
@@ -355,10 +363,15 @@ send_gotify_notification() {
     local title="$1"
     local message="$2"
     local priority="$3"
-    curl -k -s -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
+    if curl -k -s --fail --retry 6 --retry-delay 10 --retry-all-errors \
+        -X POST "$GOTIFY_URL/message?token=$GOTIFY_TOKEN" \
         -F "title=$title" \
         -F "message=$message" \
-        -F "priority=$priority" > /dev/null 2>&1
+        -F "priority=$priority" > /dev/null 2>&1; then
+        echo "Notification Gotify envoyée avec succès (priorité $priority)."
+    else
+        echo "[ERREUR] Échec de l'envoi de la notification Gotify après plusieurs tentatives."
+    fi
 }
 
 echo "=================================================="
@@ -445,7 +458,7 @@ do
             if [ -z "$REBOOT_LIST" ]; then
                 REBOOT_LIST="$CTID"
             else
-                REBOOT_LIST="$REBOOT_LIST, $CTID"
+                REBOOT_LIST="$REBOOT_LIST,$CTID"
             fi
 
             # 4. Redémarrage direct (pct reboot)
@@ -470,25 +483,24 @@ echo "=================================================="
 TOTAL_CT_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
-    TITLE="❌ LXC Update ÉCHEC(s) sur $HOSTNAME"
+    TITLE="❌ LXC Update ÉCHEC(s) sur $NODE_NAME"
     MESSAGE="$FAILURE_COUNT LXC ont rencontré une ERREUR. $SUCCESS_COUNT LXC mis à jour. Redémarrés : $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
-    TITLE="⚠️ LXC Update Succès & Redémarrage(s)"
+    TITLE="⚠️ LXC Update Succès & Redémarrage(s) sur $NODE_NAME"
     MESSAGE="$UPDATED_CT_COUNT LXC mis à jour. Redémarrage effectué sur : $REBOOT_LIST"
     PRIORITY=6
 elif [ $UPDATED_CT_COUNT -gt 0 ]; then
-    TITLE="✅ LXC Update SUCCÈS sur $HOSTNAME"
+    TITLE="✅ LXC Update SUCCÈS sur $NODE_NAME"
     MESSAGE="$UPDATED_CT_COUNT LXC mis à jour. Aucun LXC n'a nécessité de redémarrage."
     PRIORITY=4
 else
-    TITLE="✅ LXC Update — RAS sur $HOSTNAME"
+    TITLE="✅ LXC Update — RAS sur $NODE_NAME"
     MESSAGE="Script exécuté avec succès. Aucune mise à jour nécessaire, aucune erreur."
     PRIORITY=2
 fi
 
 send_gotify_notification "$TITLE" "$MESSAGE" $PRIORITY
-echo "Notification Gotify envoyée (priorité $PRIORITY)."
 
 exec 1>&- 2>&-
 exit 0
