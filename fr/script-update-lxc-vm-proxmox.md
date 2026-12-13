@@ -5,7 +5,7 @@ description: >-
   VE pour automatiser la mise à jour des machines virtuelles (VMs) et des
   conteneurs (LXC) basés sur Debian/Ubuntu.
 published: true
-date: '2026-12-13T13:12:46.211Z'
+date: '2026-12-13T13:18:34.207Z'
 tags:
   - lxc
   - proxmox
@@ -533,3 +533,5 @@ crontab -e
 # Mise à jour des LXC (tous les dimanches à 4h30)
 30 4 * * 0 /usr/local/bin/update_lxcs.sh
 ```
+
+> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez l'ensemble de mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
