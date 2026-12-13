@@ -5,7 +5,7 @@ description: >-
   VE pour automatiser la mise à jour des machines virtuelles (VMs) et des
   conteneurs (LXC) basés sur Debian/Ubuntu.
 published: true
-date: '2026-12-13T13:10:27.237Z'
+date: '2026-12-13T13:12:46.211Z'
 tags:
   - lxc
   - proxmox
@@ -41,7 +41,7 @@ Le script détecte la nécessité d'un redémarrage en vérifiant le marqueur `/
 
 -----
 
-## I. Pré-requis : installation de `curl` et notifications Gotify (optionnel) 🔔
+## 🔧 Partie 1 : Pré-requis : installation de `curl` et notifications Gotify (optionnel) 🔔
 
 ### 1. Installation de `curl`
 
@@ -62,7 +62,7 @@ Un interrupteur `ENABLE_GOTIFY` est prévu en tête de chaque script :
 
 -----
 
-## II. Script pour les machines virtuelles (VMs)
+## 🖥️ Partie 2 : Script pour les machines virtuelles (VMs)
 
 Ce script utilise l'agent invité (`qm guest exec`) pour vérifier, mettre à jour, et redémarrer les VMs en toute sécurité si nécessaire. Il simule d'abord la mise à jour (dry-run) : si aucun paquet n'est à mettre à jour, la VM est ignorée sans lancer d'apt-get réel.
 
@@ -318,7 +318,7 @@ chmod +x /usr/local/bin/update_vms.sh
 
 -----
 
-## III. Script pour les conteneurs (LXC)
+## 📦 Partie 3 : Script pour les conteneurs (LXC)
 
 Ce script utilise l'outil `pct` pour vérifier, mettre à jour, et redémarrer directement les conteneurs si nécessaire. Même logique de simulation préalable que pour les VMs.
 
@@ -514,7 +514,7 @@ chmod +x /usr/local/bin/update_lxcs.sh
 
 -----
 
-## IV. Planification avec Cron 📅
+## 📅 Partie 4 : Planification avec Cron
 
 Utilisez la **crontab de l'utilisateur `root`** pour garantir les privilèges nécessaires.
 
