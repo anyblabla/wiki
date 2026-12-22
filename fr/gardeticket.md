@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-12-20T22:28:06.569Z'
+date: '2026-12-22T21:40:36.313Z'
 tags:
   - gardeticket
   - pwa
@@ -23,7 +23,7 @@ editor: markdown
 dateCreated: '2026-11-24T22:43:00.046Z'
 ---
 
-**GardeTicket** est une application web (PWA) pour garder tes garanties et tes tickets de courses. Tout est stocké **uniquement dans le navigateur de ton téléphone** : aucune donnée n'est envoyée sur un serveur.
+**GardeTicket** est une application web (PWA) pour garder tes garanties, tes tickets de courses et tes pleins carburant. Tout est stocké **uniquement dans le navigateur de ton téléphone** : aucune donnée n'est envoyée sur un serveur.
 
 👉 **Utiliser l'application : [gardeticket.blablalinux.be](https://gardeticket.blablalinux.be)** (à ouvrir depuis un smartphone ou une tablette)
 
@@ -31,19 +31,21 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 
 ## Ce que fait GardeTicket
 
-- 🗂️ Séparer tes achats en deux espaces distincts : **🛡️ Garanties** (appareils et factures garantis, classables par catégorie) et **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois)
-- 💼 **Tickets professionnels** : cocher l'option *Ticket professionnel (dépense pro)* dans le formulaire (garanties ou courses) pour afficher un badge *💼 Pro*, activer automatiquement le filtre **Tous / Perso / Pro**, voir le sous-total pro dans les stats et inclure une colonne *Pro* (*Oui* / *Non*) dans l'export CSV
+- 🗂️ Séparer tes tickets en trois espaces distincts : **🛡️ Garanties** (appareils et factures garantis, classables par catégorie), **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois) et **⛽ Carburant** (pleins *SP95-E10*, *SP98*, *Diesel B7*, *GPL*, *E85* ou *Électrique kWh* avec volume, prix unitaire à 3 décimales, kilométrage au compteur, budget mensuel et nettoyage +3 mois)
+- 🧮 **Calcul automatique à la pompe** : dès que 2 valeurs parmi *Montant total*, *Litres (ou kWh)* et *Prix / L* sont renseignées dans l'espace Carburant, la 3e est calculée automatiquement
+- 📉 **Calcul de consommation (L/100 km)** : estimation automatique entre deux pleins consécutifs dès que le kilométrage et le volume sont saisis (avec pastille sur chaque plein et moyenne dans les *Stats*)
+- 💼 **Tickets professionnels** : cocher l'option *Ticket professionnel (dépense pro)* dans le formulaire (garanties, courses ou carburant) pour afficher un badge 💼 *Pro*, activer automatiquement le filtre **Tous / Perso / Pro**, voir le sous-total pro dans les stats et inclure une colonne *Pro* (*Oui* / *Non*) dans l'export CSV
 - 📑 **Tickets multi-pages** : associer jusqu'à 6 photos ou factures PDF à un même achat (recadrage et rotation indépendants par page, navigation plein écran et partage groupé)
 - 📷 Photographier un ticket (recadrage automatique et filtre « scanner » noir et blanc activés par défaut pour des scans nets et légers) ou importer une facture PDF
 - 📄 **Export PDF récapitulatif SAV** (`📄 Dossier PDF`) : générer 100 % localement un dossier A4 aux couleurs du thème actif regroupant les informations de garantie, le numéro de série et l'ensemble des justificatifs du ticket
 - 📅 Calculer la fin de garantie (1, 2, 3, 5 ans ou à vie) et afficher des repères de couleur : vert, orange (moins de 3 mois), gris (expirée)
 - 🔔 Afficher un bandeau d'alerte avant l'expiration et créer un rappel dans ton agenda (fichier `.ics`) avec un délai personnalisable (**15, 30 ou 60 jours** avant la fin, mémorisé localement)
-- 🔍 Retrouver un achat en combinant la recherche (objet, magasin, catégorie ou numéro de série), l'état de garantie, le filtre par catégorie et le filtre **Perso / Pro**
-- 📊 Consulter les statistiques détaillées de tes achats (onglets dédiés Garanties et Courses : montant total suivi, sous-total pro, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, répartition par année, par catégorie et par magasin) et les exporter au format **CSV** (compatible Excel et LibreOffice Calc)
+- 🔍 Retrouver un achat en combinant la recherche (objet, magasin/station, catégorie, carburant ou numéro de série), l'état de garantie, le filtre par catégorie et le filtre **Perso / Pro**
+- 📊 Consulter les statistiques détaillées de tes dépenses (trois onglets dédiés **Garanties**, **Courses** et **Carburant** : montant total suivi, sous-total pro, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, volume et prix moyen pondéré / L, consommation moyenne, répartition par année, par catégorie et par magasin/station) et les exporter au format **CSV** (compatible Excel et LibreOffice Calc)
 - 📤 Partager en un envoi toutes les photos ou factures PDF du ticket avec un service après-vente
 - 💾 Suivre tes modifications non sauvegardées (compteur et rappel doux), exporter tes tickets en local (`.json`), les envoyer vers ton cloud (`.txt`) et les restaurer sans doublons
 - ☰ **Interface mobile épurée** : en-tête compact avec accès direct à **📊 Stats** et un menu déroulant **☰ Menu** regroupant le mode d'emploi, les thèmes, les nouveautés et les fonctions à venir
-- 🎨 Choisir parmi 8 thèmes de couleurs (la palette se referme automatiquement après le choix), avec mode clair ou sombre automatique
+- 🎨 Choisir parmi 8 thèmes de couleurs (la palette se referme automatiquement après le choix), avec mode clair ou sombre automatique et favicon SVG plein cadre
 - 📴 Fonctionner même sans connexion internet
 
 ## Installer l'application sur ton téléphone
@@ -81,10 +83,11 @@ L'application est un simple site statique (HTML, CSS, JavaScript), sans base de 
 
 ### Option 1 : avec Docker Compose (recommandé)
 
-L'image multi-architecture (`linux/amd64` et `linux/arm64`) est publiée automatiquement sur le GitHub Container Registry (`ghcr.io/anyblabla/gardeticket:latest`) et sur mon Gitea (`gitea.blablalinux.be/blablalinux/gardeticket:latest`). Une image de test **`:dev`** est également générée à chaque push sur la branche `dev`.
+L'image multi-architecture (`linux/amd64` et `linux/arm64`) est publiée automatiquement sur le GitHub Container Registry (`ghcr.io/anyblabla/gardeticket:latest`) et sur mon Gitea (`gitea.blablalinux.be/blablalinux/gardeticket:latest`).
 
 ```bash
 mkdir -p gardeticket && cd gardeticket
+
 cat << 'YAML' > docker-compose.yml
 services:
   gardeticket:
@@ -94,14 +97,23 @@ services:
     ports:
       - "8080:80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- [http://127.0.0.1/](http://127.0.0.1/) > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
 YAML
+
 docker compose up -d
 ```
+
+### 🏷️ Tags Docker disponibles
+
+- `:latest` — Dernière version stable recommandée (branche `main`).
+- `:2.19` (ou `:v2.19`) — Version précise, idéale pour figer ton installation et éviter les mises à jour automatiques.
+- `:dev` — Version de développement (branche `dev`). Elle contient les nouveautés en cours de test et peut être instable : à réserver aux tests, pas à un usage quotidien.
+
+Pour tester la branche `dev` dans ton `docker-compose.yml`, remplace simplement `:latest` par `:dev` (avec le mapping de port habituel `"8080:80"`).
 
 > ℹ️ Même hébergée via Docker, l'application reste **100 % côté client** : aucun volume n'est nécessaire (et en ajouter un bloquerait les mises à jour automatiques de l'image), les tickets restent stockés dans le navigateur de chaque téléphone.
 
@@ -131,8 +143,11 @@ Le dépôt contient un script qui installe nginx et déploie les fichiers dans `
 
 ```bash
 sudo apt-get install -y git
-git clone [https://github.com/anyblabla/gardeticket.git](https://github.com/anyblabla/gardeticket.git)
+
+git clone https://github.com/anyblabla/gardeticket.git
+
 cd gardeticket
+
 sudo bash deploy/install.sh
 ```
 
@@ -192,7 +207,7 @@ git pull
 sudo bash deploy/install.sh --update
 ```
 
-> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v39`), sinon les téléphones garderont l'ancienne version.
+> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v47`), sinon les téléphones garderont l'ancienne version.
 
 ## Points importants
 
