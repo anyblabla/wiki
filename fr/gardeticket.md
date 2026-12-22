@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-12-22T21:40:36.313Z'
+date: '2026-12-22T21:46:56.664Z'
 tags:
   - gardeticket
   - pwa
