@@ -5,7 +5,7 @@ description: >-
   VE pour automatiser la mise à jour des machines virtuelles (VMs) et des
   conteneurs (LXC) basés sur Debian/Ubuntu.
 published: true
-date: '2026-12-13T13:18:34.207Z'
+date: '2026-12-26T22:42:27.469Z'
 tags:
   - lxc
   - proxmox
@@ -84,7 +84,7 @@ nano /usr/local/bin/update_vms.sh
 
 # --- PARAMÈTRES DE GOTIFY ---
 ENABLE_GOTIFY=true # Mettre à "false" pour désactiver totalement les notifications Gotify
-GOTIFY_URL="https://gotify.votre-domaine.tld"
+GOTIFY_URL="[https://gotify.votre-domaine.tld](https://gotify.votre-domaine.tld)"
 GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 
 # --- PARAMÈTRES DU SCRIPT ---
@@ -130,7 +130,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         echo \"VAL:\$UPDATES\""
 
 # Correction du statut de sortie pour l'Apt (évite le piège du || true de snap)
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      dpkg --configure -a && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y -o Dpkg::Options::=\"--force-confdef\" -o Dpkg::Options::=\"--force-confold\" && \
@@ -212,8 +212,8 @@ do
         POLL_INTERVAL=5
         MAX_WAIT=1800
 
-        while [ $ELAPSED -lt $MAX_WAIT ]; do
-            STATUS_OUT=$(/usr/sbin/qm guest exec-status $VMID $EXEC_PID 2>&1)
+        while [ $ELAPSED -lt$MAX_WAIT ]; do
+            STATUS_OUT=$(/usr/sbin/qm guest exec-status $VMID$EXEC_PID 2>&1)
 
             if echo "$STATUS_OUT" | grep -qi "does not exist"; then
                 # Erreur transitoire connue côté agent QEMU : on retente le SUIVI
@@ -288,7 +288,7 @@ TOTAL_VMS_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
     TITLE="❌ VMs Update ÉCHEC(s) sur $NODE_NAME"
-    MESSAGE="$FAILURE_COUNT VMs sur $TOTAL_VMS_PROCESSED ont rencontré une ERREUR. $SUCCESS_COUNT VMs mises à jour. Redémarrées : $REBOOT_LIST"
+    MESSAGE="$FAILURE_COUNT VMs sur$TOTAL_VMS_PROCESSED ont rencontré une ERREUR. $SUCCESS_COUNT VMs mises à jour. Redémarrées : $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
     TITLE="⚠️ VMs Update Succès & Redémarrage(s) sur $NODE_NAME"
@@ -340,7 +340,7 @@ nano /usr/local/bin/update_lxcs.sh
 
 # --- PARAMÈTRES DE GOTIFY ---
 ENABLE_GOTIFY=true # Mettre à "false" pour désactiver totalement les notifications Gotify
-GOTIFY_URL="https://gotify.votre-domaine.tld"
+GOTIFY_URL="[https://gotify.votre-domaine.tld](https://gotify.votre-domaine.tld)"
 GOTIFY_TOKEN="VOTRE_TOKEN_GOTIFY"
 
 # --- PARAMÈTRES DU SCRIPT ---
@@ -387,7 +387,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         (apt-get update -y --allow-releaseinfo-change 2>/dev/null && apt-get full-upgrade -s --assume-no 2>/dev/null) | grep -E '^(Inst|Upgr|Remv)' | wc -l"
 
 # Commande réelle de mise à jour (Correction du statut de sortie)
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y && \
                      apt-get autoremove -y && \
