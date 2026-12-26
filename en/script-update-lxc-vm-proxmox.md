@@ -5,7 +5,7 @@ description: >-
   VE host to automate updates for Debian/Ubuntu-based virtual machines (VMs) and
   containers (LXC).
 published: true
-date: '2026-12-13T13:15:05.810Z'
+date: '2026-12-26T22:43:28.776Z'
 tags:
   - lxc
   - proxmox
@@ -84,7 +84,7 @@ nano /usr/local/bin/update_vms.sh
 
 # --- GOTIFY PARAMETERS ---
 ENABLE_GOTIFY=true # Set to "false" to completely disable Gotify notifications
-GOTIFY_URL="https://gotify.your-domain.tld"
+GOTIFY_URL="[https://gotify.your-domain.tld](https://gotify.your-domain.tld)"
 GOTIFY_TOKEN="YOUR_GOTIFY_TOKEN"
 
 # --- SCRIPT PARAMETERS ---
@@ -130,7 +130,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         echo \"VAL:\$UPDATES\""
 
 # Fix exit status for Apt (avoids snap's || true trap)
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      dpkg --configure -a && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y -o Dpkg::Options::=\"--force-confdef\" -o Dpkg::Options::=\"--force-confold\" && \
@@ -212,8 +212,8 @@ do
         POLL_INTERVAL=5
         MAX_WAIT=1800
 
-        while [ $ELAPSED -lt $MAX_WAIT ]; do
-            STATUS_OUT=$(/usr/sbin/qm guest exec-status $VMID $EXEC_PID 2>&1)
+        while [ $ELAPSED -lt$MAX_WAIT ]; do
+            STATUS_OUT=$(/usr/sbin/qm guest exec-status $VMID$EXEC_PID 2>&1)
 
             if echo "$STATUS_OUT" | grep -qi "does not exist"; then
                 # Known transient error on QEMU agent side: retry TRACKING
@@ -233,12 +233,12 @@ do
         done
 
         if [ -z "$EXIT_CODE" ]; then
-            echo "    [CRITICAL ERROR] No usable result for VM $VMID after ${ELAPSED}s (timeout or process killed by signal)."
+            echo "    [CRITICAL ERROR] No usable result for VM $VMID after${ELAPSED}s (timeout or process killed by signal)."
             echo "    Last qm guest exec-status output: $STATUS_OUT"
             FAILURE_COUNT=$((FAILURE_COUNT + 1))
             continue
         elif [ "$EXIT_CODE" != "0" ]; then
-            echo "    [CRITICAL ERROR] Update of VM $VMID failed (Exit Code: $EXIT_CODE). Continuing to next VM."
+            echo "    [CRITICAL ERROR] Update of VM $VMID failed (Exit Code:$EXIT_CODE). Continuing to next VM."
             FAILURE_COUNT=$((FAILURE_COUNT + 1))
             continue
         fi
@@ -288,7 +288,7 @@ TOTAL_VMS_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
     TITLE="❌ VMs Update FAILURE(s) on $NODE_NAME"
-    MESSAGE="$FAILURE_COUNT VMs out of $TOTAL_VMS_PROCESSED encountered an ERROR. $SUCCESS_COUNT VMs updated. Restarted: $REBOOT_LIST"
+    MESSAGE="$FAILURE_COUNT VMs out of $TOTAL_VMS_PROCESSED encountered an ERROR.$SUCCESS_COUNT VMs updated. Restarted: $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
     TITLE="⚠️ VMs Update Success & Reboot(s) on $NODE_NAME"
@@ -340,7 +340,7 @@ nano /usr/local/bin/update_lxcs.sh
 
 # --- GOTIFY PARAMETERS ---
 ENABLE_GOTIFY=true # Set to "false" to completely disable Gotify notifications
-GOTIFY_URL="https://gotify.your-domain.tld"
+GOTIFY_URL="[https://gotify.your-domain.tld](https://gotify.your-domain.tld)"
 GOTIFY_TOKEN="YOUR_GOTIFY_TOKEN"
 
 # --- SCRIPT PARAMETERS ---
@@ -387,7 +387,7 @@ UPDATE_COMMAND_DRY_RUN="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && 
                         (apt-get update -y --allow-releaseinfo-change 2>/dev/null && apt-get full-upgrade -s --assume-no 2>/dev/null) | grep -E '^(Inst|Upgr|Remv)' | wc -l"
 
 # Real update command
-UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 && \
+UPDATE_COMMAND_REAL="export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a LC_ALL=C.UTF-8 && \
                      apt-get update -y --allow-releaseinfo-change && \
                      apt-get full-upgrade -y && \
                      apt-get autoremove -y && \
@@ -484,7 +484,7 @@ TOTAL_CT_PROCESSED=$((SUCCESS_COUNT + FAILURE_COUNT))
 
 if [ $FAILURE_COUNT -gt 0 ]; then
     TITLE="❌ LXC Update FAILURE(s) on $NODE_NAME"
-    MESSAGE="$FAILURE_COUNT LXCs encountered an ERROR. $SUCCESS_COUNT LXCs updated. Restarted: $REBOOT_LIST"
+    MESSAGE="$FAILURE_COUNT LXCs encountered an ERROR.$SUCCESS_COUNT LXCs updated. Restarted: $REBOOT_LIST"
     PRIORITY=8
 elif [ -n "$REBOOT_LIST" ]; then
     TITLE="⚠️ LXC Update Success & Reboot(s) on $NODE_NAME"
@@ -537,4 +537,3 @@ crontab -e
 ---
 
 > **Author**: this guide is proposed by **Amaury aka BlablaLinux**. Find all my services on [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
-
