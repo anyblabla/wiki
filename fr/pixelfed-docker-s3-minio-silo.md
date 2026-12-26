@@ -4,7 +4,7 @@ description: >-
   Déployer et maintenir Pixelfed sur un LXC Debian 13 avec
   jippi/docker-pixelfed, S3, SMTP, Nginx Proxy Manager et supervision.
 published: true
-date: '2026-12-26T19:15:01.750Z'
+date: '2026-12-26T20:52:56.087Z'
 tags:
   - pixelfed
   - docker
@@ -96,7 +96,7 @@ cp .env.example .env
 cp .env .env.bak
 ```
 
-> **Note importante sur les versions** : avec `jippi/docker-pixelfed`, les versions des images sont épinglées directement dans `.env` (`DOCKER_APP_RELEASE`, `DB_VERSION`, `DOCKER_REDIS_VERSION`). Cela évite qu'une mise à jour automatique ne casse la base de données.
+> **Note importante sur les versions** : avec `jippi/docker-pixelfed`, les versions des images sont épinglées directement dans `.env` (`DOCKER_APP_RELEASE`, `DB_VERSION`, `DOCKER_REDIS_VERSION`). Cela évite qu'une mise à jour automatique ne casse la base de données. Pensez à vérifier ces valeurs face à votre `.env` réel (par exemple sur la branche `v0.15.2-apache-8.4-bookworm`).
 
 ---
 
@@ -193,6 +193,17 @@ MYSQL_ROOT_PASSWORD="VOTRE_MOT_DE_PASSE_ROOT_DB"
 
 *(Laissez les paramètres Redis par défaut du `.env.example` qui pointent vers le conteneur `redis`.)*
 
+### Limite mémoire d'Horizon (worker)
+
+Dans le `.env.example` de `jippi/docker-pixelfed`, les limites mémoire d'Horizon sont souvent commentées à `64` Mo par défaut, ce qui peut provoquer des redémarrages en boucle (`Memory limit exceeded`) sur les jobs de fédération ou de médias :
+
+```env
+HORIZON_MEMORY_LIMIT="512"
+HORIZON_SUPERVISOR_MEMORY="512"
+```
+
+Ajustez à `256` sur un LXC très contraint ou à `768`/`1024` uniquement si vous constatez encore des coupures mémoire.
+
 ### Inscriptions fermées (sur invitation) et Fediverse
 
 ```env
@@ -253,7 +264,7 @@ AWS_USE_PATH_STYLE_ENDPOINT="true"
 
 Avant le premier démarrage, ouvrez `/root/pixelfed/docker-compose.yml` pour vérifier deux points :
 1. **Le port exposé** par le service `web` : comme Nginx Proxy Manager tourne souvent sur un autre LXC, vérifiez que le port de `web` (généralement `8080`) est bien accessible sur l'IP locale du LXC (`192.168.X.10:8080`) et non bloqué sur `127.0.0.1` uniquement.
-2. **Le nom des conteneurs** : selon votre `COMPOSE_PROJECT_NAME` ou la configuration de `docker-compose.yml`, repérez les noms exacts de vos 5 conteneurs (exemple : `pixelfed.domaine.tld-web`, `pixelfed.domaine.tld-worker`, `pixelfed.domaine.tld-cron`, `pixelfed.domaine.tld-db`, `pixelfed.domaine.tld-redis`). Ils vous serviront pour Watchtower.
+2. **Le nom des conteneurs** : selon votre `COMPOSE_PROJECT_NAME` ou la configuration de `docker-compose.yml`, repérez les noms exacts de vos 5 conteneurs (exemple générique : `pixelfed.domaine.tld-web` ; exemple réel : `pixelfed.blablalinux.be-web`, `pixelfed.blablalinux.be-worker`, `pixelfed.blablalinux.be-cron`, `pixelfed.blablalinux.be-db`, `pixelfed.blablalinux.be-redis`). Ils vous serviront pour Watchtower.
 
 ### Générer la clé de l'application (`APP_KEY`) et démarrer
 
@@ -280,7 +291,7 @@ Avant le premier démarrage, ouvrez `/root/pixelfed/docker-compose.yml` pour vé
    docker compose exec web php artisan route:cache
    docker compose exec web php artisan view:cache
    ```
-   *(Si votre instance demande les clés OAuth/Passport au premier démarrage, lancez aussi `docker compose exec web php artisan passport:keys`.)*
+   *(L'entrypoint gère déjà une partie de ces étapes au premier démarrage ; si votre instance demande les clés OAuth/Passport, lancez aussi `docker compose exec web php artisan passport:keys`.)*
 4. Créez votre compte administrateur :
    ```bash
    docker compose exec web php artisan user:create
@@ -348,14 +359,12 @@ Cliquez sur **Save**, puis ouvrez `https://pixelfed.domaine.tld` dans votre navi
 
 ## 7. Synchroniser et tester le stockage S3 dans Pixelfed
 
-Pixelfed stocke une partie des paramètres actifs dans la table `config_cache` de la base de données. Même si `.env` est correct, il est recommandé d'aligner `config_cache` puis de faire un test réel d'écriture / lecture / suppression.
+Pixelfed stocke une partie des paramètres actifs dans la table `config_cache` de la base de données. Même si `.env` est correct, il est recommandé d'aligner `config_cache` (uniquement si vous avez dû corriger vos clés après le premier démarrage) puis de faire un test réel d'écriture / lecture / suppression.
 
-### Mettre à jour `.env` et `config_cache`
+### Mettre à jour `config_cache` (si nécessaire)
 
 ```bash
 cd /root/pixelfed
-sed -i 's|^AWS_ACCESS_KEY_ID=.*|AWS_ACCESS_KEY_ID=VOTRE_ACCESS_KEY|' .env
-sed -i 's|^AWS_SECRET_ACCESS_KEY=.*|AWS_SECRET_ACCESS_KEY=VOTRE_SECRET_KEY|' .env
 
 docker compose exec web php artisan tinker --execute='
 \DB::table("config_cache")->updateOrInsert(
@@ -547,7 +556,7 @@ cat <<'EOF' > /root/pixelfed/pense_bete_maj_pixelfed.txt
     sed -i 's/^DOCKER_APP_RELEASE=.*/DOCKER_APP_RELEASE="vX.Y.Z"/' .env
     grep '^DOCKER_APP_RELEASE=' .env
 
-- (Optionnel si de nouvelles variables apparaissent dans .env) :
+- (Optionnel, si dottie est installé et que de nouvelles variables apparaissent) :
     dottie update
     dottie validate
 
@@ -600,4 +609,4 @@ alias pixelfed-du='mc du votre-alias-s3/pixelfed-storage/'
 
 ---
 
-> **Auteur** : ce guide est proposé par **Amaury alias BlablaLinux**. Retrouvez tous mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
+> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez tous mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
