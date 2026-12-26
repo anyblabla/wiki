@@ -5,7 +5,7 @@ description: >-
   warranties. Photo or PDF, alerts before expiration, works offline. Everything
   stays on your phone. Code on GitHub and Gitea, Debian + nginx deployment.
 published: true
-date: '2026-12-26T12:52:00.124Z'
+date: '2026-12-26T12:54:51.575Z'
 tags:
   - gardeticket
   - pwa
@@ -26,12 +26,12 @@ dateCreated: '2026-11-24T22:46:31.339Z'
 
 👉 **Use the app: [gardeticket.blablalinux.be](https://gardeticket.blablalinux.be)** (open it on a smartphone or tablet)
 
-![GardeTicket Warranties area](gardeticket/apercu-01.jpg =24%x) ![GardeTicket shopping statistics](gardeticket/apercu-08.jpg =40%x) ![GardeTicket Fuel form](gardeticket/apercu-06.jpg =21%x)
+![GardeTicket Warranties area](gardeticket/apercu-01.jpg =28%x) ![GardeTicket shopping statistics](gardeticket/apercu-08.jpg =37%x) ![GardeTicket Fuel form](gardeticket/apercu-06.jpg =22%x)
 
 <details>
 <summary>See more screenshots (Warranty stats, Menu and Categories)</summary>
 
-![GardeTicket warranty statistics](gardeticket/apercu-07.jpg =30%x) ![GardeTicket main menu](gardeticket/apercu-09.jpg =26%x) ![GardeTicket category filter](gardeticket/apercu-10.png =26%x)
+![GardeTicket warranty statistics](gardeticket/apercu-07.jpg =24%x) ![GardeTicket main menu](gardeticket/apercu-09.jpg =36%x) ![GardeTicket category filter](gardeticket/apercu-10.png =27%x)
 
 </details>
 
