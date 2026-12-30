@@ -7,7 +7,7 @@ description: >-
   Backup Server, partager une clé unique entre clusters PVE et gérer proprement
   les datastores et namespaces en CLI ou GUI.
 published: true
-date: '2026-12-30T19:16:14.039Z'
+date: '2026-12-30T19:17:30.223Z'
 tags:
   - proxmox
   - pbs
@@ -47,9 +47,11 @@ Pour que les sauvegardes soient réellement chiffrées de bout en bout :
 
 ### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
 
+### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
+
 | 1. Stockage principal | 2. Réplication locale | 3. Réplication distante |
 | :---: | :---: | :---: |
-| [![Stockage principal](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png) | [![Réplication locale](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png) | [![Réplication distante](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png) |
+| <a href="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png" target="_blank" rel="noopener noreferrer"><img src="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png" alt="Stockage principal"></a> | <a href="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png" target="_blank" rel="noopener noreferrer"><img src="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png" alt="Réplication locale"></a> | <a href="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png" target="_blank" rel="noopener noreferrer"><img src="/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png" alt="Réplication distante"></a> |
 | Chiffré et vérifié (`Tout va bien`) | Chiffré et vérifié (`Tout va bien`) | Chiffré (`Aucun` avant la 1ʳᵉ vérif) |
 
 ---
