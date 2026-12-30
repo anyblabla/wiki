@@ -7,7 +7,7 @@ description: >-
   Backup Server, partager une clé unique entre clusters PVE et gérer proprement
   les datastores et namespaces en CLI ou GUI.
 published: true
-date: '2026-12-30T19:14:32.262Z'
+date: '2026-12-30T19:16:14.039Z'
 tags:
   - proxmox
   - pbs
@@ -45,9 +45,11 @@ Pour que les sauvegardes soient réellement chiffrées de bout en bout :
 
 ### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
 
+### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
+
 | 1. Stockage principal | 2. Réplication locale | 3. Réplication distante |
 | :---: | :---: | :---: |
-| ![Stockage principal](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png) | ![Réplication locale](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png) | ![Réplication distante](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png) |
+| [![Stockage principal](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png) | [![Réplication locale](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png) | [![Réplication distante](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png)](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png) |
 | Chiffré et vérifié (`Tout va bien`) | Chiffré et vérifié (`Tout va bien`) | Chiffré (`Aucun` avant la 1ʳᵉ vérif) |
 
 ---
