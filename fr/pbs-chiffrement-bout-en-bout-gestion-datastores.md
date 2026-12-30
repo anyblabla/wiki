@@ -7,7 +7,7 @@ description: >-
   Backup Server, partager une clé unique entre clusters PVE et gérer proprement
   les datastores et namespaces en CLI ou GUI.
 published: true
-date: '2026-12-30T16:16:48.905Z'
+date: '2026-12-30T19:14:32.262Z'
 tags:
   - proxmox
   - pbs
@@ -42,6 +42,13 @@ Pour que les sauvegardes soient réellement chiffrées de bout en bout :
 * **Suppression des clés dans PBS** : si une clé est déjà importée dans **Configuration > Clefs de chiffrement**, le bouton **Remove** reste grisé tant qu'elle est active. Il faut d'abord s'assurer qu'aucune tâche de synchro ne la référence, cliquer sur **Changer le statut d'archivage** pour l'archiver, puis cliquer sur **Remove**.
 
 > **Attention :** avant de supprimer une clé sur un serveur PBS, toujours conserver une copie de secours du fichier `.enc` en dehors des serveurs Proxmox (par exemple dans un gestionnaire de mots de passe). Sans cette clé, il est impossible de restaurer les sauvegardes.
+
+### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
+
+| 1. Stockage principal | 2. Réplication locale | 3. Réplication distante |
+| :---: | :---: | :---: |
+| ![Stockage principal](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-01-datastore-principal.png) | ![Réplication locale](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-02-datastore-principal.png) | ![Réplication distante](/pbs-chiffrement-bout-en-bout-gestion-datastores/pbs-chiffrement-03-datastore-principal.png) |
+| Chiffré et vérifié (`Tout va bien`) | Chiffré et vérifié (`Tout va bien`) | Chiffré (`Aucun` avant la 1ʳᵉ vérif) |
 
 ---
 
