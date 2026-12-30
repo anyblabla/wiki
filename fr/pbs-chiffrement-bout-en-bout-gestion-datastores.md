@@ -7,7 +7,7 @@ description: >-
   Backup Server, partager une clé unique entre clusters PVE et gérer proprement
   les datastores et namespaces en CLI ou GUI.
 published: true
-date: '2026-12-30T19:17:30.223Z'
+date: '2026-12-30T19:19:44.239Z'
 tags:
   - proxmox
   - pbs
@@ -42,10 +42,6 @@ Pour que les sauvegardes soient réellement chiffrées de bout en bout :
 * **Suppression des clés dans PBS** : si une clé est déjà importée dans **Configuration > Clefs de chiffrement**, le bouton **Remove** reste grisé tant qu'elle est active. Il faut d'abord s'assurer qu'aucune tâche de synchro ne la référence, cliquer sur **Changer le statut d'archivage** pour l'archiver, puis cliquer sur **Remove**.
 
 > **Attention :** avant de supprimer une clé sur un serveur PBS, toujours conserver une copie de secours du fichier `.enc` en dehors des serveurs Proxmox (par exemple dans un gestionnaire de mots de passe). Sans cette clé, il est impossible de restaurer les sauvegardes.
-
-### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
-
-### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
 
 ### Résultat attendu : une chaîne 3-2-1 chiffrée de bout en bout
 
