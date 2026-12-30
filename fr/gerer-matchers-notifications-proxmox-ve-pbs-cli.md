@@ -5,7 +5,7 @@ description: >-
   (sync, backup, warnings, Gotify) sur Proxmox VE et Proxmox Backup Server en
   CLI.
 published: true
-date: '2026-12-30T16:10:16.072Z'
+date: '2026-12-30T19:29:54.126Z'
 tags:
   - proxmox
   - proxmox ve
@@ -29,6 +29,17 @@ Sur Proxmox, tout le système de notifications (cibles SMTP/Gotify/Webhook et r�
 | **Proxmox VE (PVE)** | `/etc/pve/notifications.cfg` *(partagé par tout le cluster)* | `/etc/pve/jobs.cfg` | `pvesh get /cluster/notifications/matchers --output-format text` |
 
 > **Astuce** : faites toujours une copie de sauvegarde du fichier avant de le modifier (`.bak`). Sur un cluster Proxmox VE, `/etc/pve/` étant partagé, chaque modification est automatiquement répliquée sur tous les nœuds.
+
+---
+
+## Aperçu du résultat dans l'interface web
+
+Cliquez sur une capture pour l'ouvrir en grand dans un nouvel onglet.
+
+| Capture | Explication |
+| :--- | :--- |
+| <a href="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" target="_blank" rel="noopener noreferrer"><img src="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" alt="Notifications et matchers sur Proxmox VE" width="360"></a> | **Proxmox VE 9.3.1** : cibles actives (`notify-to-admin` via Gotify et `proxmenux-webhook`) et correspondances actives après correction (`backup-failures`, `backup-finished`, `cluster-failures`, `proxmenux-default`, `system-updates-available`). `default-matcher` reste désactivé. |
+| <a href="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pbs-notifications-matchers.png" target="_blank" rel="noopener noreferrer"><img src="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pbs-notifications-matchers.png" alt="Notifications et matchers sur Proxmox Backup Server" width="360"></a> | **Proxmox Backup Server 4.2.16** : cible Gotify (`notify-to-admin`) active et correspondances complètes pour `gc`, `package-updates`, `prune`, `verify` et les deux nouvelles règles `sync-job-failure` / `sync-job-success`. `default-matcher` reste désactivé. |
 
 ---
 
