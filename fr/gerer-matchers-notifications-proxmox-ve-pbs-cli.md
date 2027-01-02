@@ -5,7 +5,7 @@ description: >-
   (sync, backup, warnings, Gotify) sur Proxmox VE et Proxmox Backup Server en
   CLI.
 published: true
-date: '2026-12-30T19:29:54.126Z'
+date: '2027-01-02T13:11:10.692Z'
 tags:
   - proxmox
   - proxmox ve
@@ -38,7 +38,7 @@ Cliquez sur une capture pour l'ouvrir en grand dans un nouvel onglet.
 
 | Capture | Explication |
 | :--- | :--- |
-| <a href="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" target="_blank" rel="noopener noreferrer"><img src="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" alt="Notifications et matchers sur Proxmox VE" width="360"></a> | **Proxmox VE 9.3.1** : cibles actives (`notify-to-admin` via Gotify et `proxmenux-webhook`) et correspondances actives après correction (`backup-failures`, `backup-finished`, `cluster-failures`, `proxmenux-default`, `system-updates-available`). `default-matcher` reste désactivé. |
+| <a href="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" target="_blank" rel="noopener noreferrer"><img src="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pve-notifications-matchers.png" alt="Notifications et matchers sur Proxmox VE" width="360"></a> | **Proxmox VE 9.3.1** : cibles actives (`notify-to-admin` via Gotify et `proxmenux-webhook`) et correspondances actives après correction (`backup-failures`, `backup-finished`, `cluster-failures`, `proxmenux-default`, `system-mail-to-gotify`, `system-updates-available`). `default-matcher` reste désactivé. |
 | <a href="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pbs-notifications-matchers.png" target="_blank" rel="noopener noreferrer"><img src="/gerer-matchers-notifications-proxmox-ve-pbs-cli/pbs-notifications-matchers.png" alt="Notifications et matchers sur Proxmox Backup Server" width="360"></a> | **Proxmox Backup Server 4.2.16** : cible Gotify (`notify-to-admin`) active et correspondances complètes pour `gc`, `package-updates`, `prune`, `verify` et les deux nouvelles règles `sync-job-failure` / `sync-job-success`. `default-matcher` reste désactivé. |
 
 ---
@@ -133,17 +133,52 @@ Pour cibler l'un **ou** l'autre des deux types, il faut les regrouper sur la mê
 # Bonne config
 matcher: cluster-failures
 	comment Envoi toutes les alertes "cluster-failures" via Gotify
-	match-calendar mon..sun 0:00-23:59
 	match-field exact:type=replication,fencing
 	match-severity error,warning
 	mode all
 	target notify-to-admin
 ```
 
-### Ajouter les `warning` et couvrir tous les nœuds
+### Recevoir les alertes système (`smartd`, ZFS, `cron`) dans Gotify
 
-* **Sauvegardes (`backup-failures`)** : utilisez `match-severity error,warning` au lieu de `error` seul.
-* **Mises à jour (`system-updates-available`)** : si vous listez les nœuds avec `match-field exact:hostname=node1,node2`, tout nouveau nœud ajouté au cluster sera ignoré. Retirez simplement cette ligne `hostname` pour couvrir tout le cluster automatiquement.
+Par défaut, les courriels envoyés à `root` (alertes disques SMART, erreurs ZFS ou tâches cron) ne sont pas routés vers Gotify si aucun matcher ne cible `system-mail`.
+
+Ajoutez ce matcher dans `/etc/pve/notifications.cfg` *(sans ligne `match-severity`, car ces alertes ont la gravité `unknown`)* :
+
+```ini
+matcher: system-mail-to-gotify
+	comment Envoi des courriels système (smartd, ZFS, cron) vers Gotify
+	match-field exact:type=system-mail
+	mode all
+	target notify-to-admin
+```
+
+> **Important (local à chaque nœud)** : contrairement à `/etc/pve/`, le fichier `/etc/aliases` et sa base `/etc/aliases.db` ne sont **pas** synchronisés par le cluster. Il faut vérifier et configurer la redirection sur **chaque nœud** :
+
+```bash
+# Vérifier si la redirection root et la base aliases.db existent
+grep '^root:' /etc/aliases && ls -l /etc/aliases.db
+
+# Si rien ne s'affiche, ajouter la redirection vers proxmox-mail-forward
+echo 'root: "|/usr/libexec/proxmox-mail-forward"' >> /etc/aliases
+newaliases
+```
+
+Si vous utilisez ZFS, vérifiez aussi que `zed` envoie bien ses alertes à `root` (sur chaque nœud concerné) :
+
+```bash
+if [ -f /etc/zfs/zed.d/zed.rc ]; then
+  sed -i 's/^#\s*ZED_EMAIL_ADDR=.*/ZED_EMAIL_ADDR="root"/' /etc/zfs/zed.d/zed.rc
+  grep -q '^ZED_EMAIL_ADDR=' /etc/zfs/zed.d/zed.rc || echo 'ZED_EMAIL_ADDR="root"' >> /etc/zfs/zed.d/zed.rc
+  systemctl restart zfs-zed
+fi
+```
+
+### Ajouter les `warning`, couvrir tous les nœuds et simplifier
+
+- **Sauvegardes (`backup-failures`)** : utilisez `match-severity error,warning` au lieu de `error` seul.
+- **Mises à jour (`system-updates-available`)** : si vous listez les nœuds avec `match-field exact:hostname=node1,node2`, tout nouveau nœud ajouté au cluster sera ignoré. Retirez simplement cette ligne `hostname` pour couvrir tout le cluster automatiquement.
+- **Calendrier redondant** : la ligne `match-calendar mon..sun 0:00-23:59` est facultative (sans règle, Proxmox notifie déjà 24h/24 et 7j/7).
 
 ### Modifier un matcher proprement avec Python (exemple)
 
@@ -180,12 +215,23 @@ pvesh get /cluster/notifications/matchers --output-format text
    ```bash
    pvesh get /cluster/notifications/matchers --output-format text
    ```
-3. **Restaurer en cas d'erreur de syntaxe** :
-   * Sur PBS : `mv /etc/proxmox-backup/notifications.cfg.bak /etc/proxmox-backup/notifications.cfg`
-   * Sur PVE : `mv /etc/pve/notifications.cfg.bak /etc/pve/notifications.cfg`
-4. **Nettoyer les sauvegardes** une fois les premières notifications reçues :
-   * Sur PBS : `rm /etc/proxmox-backup/notifications.cfg.bak*`
-   * Sur PVE : `rm /etc/pve/notifications.cfg.bak*`
+3. **Tester l'envoi `system-mail` vers Gotify** (à faire sur chaque nœud PVE où `/etc/aliases` a été modifié) :
+   ```bash
+   sendmail -t <<'EOF'
+   To: root
+   Subject: Test notification PVE (system-mail)
+
+   Ceci est un test pour confirmer le routage system-mail -> Gotify.
+   EOF
+   journalctl -t proxmox-mail-forward -t postfix/local -n 10 --no-pager
+   ```
+   Si d'anciens mails étaient bloqués en attente (`deferred`) avant la création de `/etc/aliases.db`, vérifiez la file avec `postqueue -p` et videz-la au besoin avec `postsuper -d ALL deferred`.
+4. **Restaurer en cas d'erreur de syntaxe** :
+   - Sur PBS : `mv /etc/proxmox-backup/notifications.cfg.bak /etc/proxmox-backup/notifications.cfg`
+   - Sur PVE : `mv /etc/pve/notifications.cfg.bak /etc/pve/notifications.cfg`
+5. **Nettoyer les sauvegardes** une fois les premières notifications reçues :
+   - Sur PBS : `rm /etc/proxmox-backup/notifications.cfg.bak*`
+   - Sur PVE : `rm /etc/pve/notifications.cfg.bak*`
 
 ---
 
