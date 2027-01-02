@@ -6,7 +6,7 @@ description: >-
   ligne. Tout reste sur ton téléphone. Code sur GitHub et Gitea, déploiement
   Debian + nginx.
 published: true
-date: '2026-12-26T13:00:13.354Z'
+date: '2027-01-02T17:47:38.133Z'
 tags:
   - gardeticket
   - pwa
@@ -39,6 +39,7 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 ## Ce que fait GardeTicket
 
 - 🗂️ Séparer tes tickets en trois espaces distincts : **🛡️ Garanties** (appareils et factures garantis, classables par catégorie), **🛒 Courses** (tickets de supermarché avec calcul automatique du budget mensuel et nettoyage des tickets de plus de 3 mois) et **⛽ Carburant** (pleins *SP95-E10*, *SP98*, *Diesel B7*, *GPL*, *E85* ou *Électrique kWh* avec volume, prix unitaire à 3 décimales, kilométrage au compteur, budget mensuel et nettoyage +3 mois)
+- 🗂️ **Mode compact & tri personnalisable** : trier les tickets par date, montant, *Magasin* ou *Station* (dans *Carburant*) et activer le mode *Compact* pour afficher davantage de tickets à l'écran (choix mémorisés localement)
 - 🔍 **Lecture automatique (OCR)** : bouton **🔍 Lire (OCR)** dans la barre d'outils des photos pour préremplir localement la date, le montant total, le magasin et la ville déjà connus (ainsi que les infos carburant), sans jamais envoyer ton ticket sur un serveur
 - 📋 **Duplication de ticket** : bouton **Dupliquer** dans la fiche d'un ticket pour préremplir rapidement un nouveau plein, ticket de courses ou garantie (date du jour, sans photo)
 - 🏙️ **Champ « Ville » optionnel** : ajout de la ville (avec suggestions et recherche) et affichage propre des champs optionnels renseignés (libellé, ville, note) sur chaque ticket
@@ -51,10 +52,11 @@ dateCreated: '2026-11-24T22:43:00.046Z'
 - 📅 Calculer la fin de garantie (1, 2, 3, 5 ans ou à vie) et afficher des repères de couleur : vert, orange (moins de 3 mois), gris (expirée)
 - 🔔 Afficher un bandeau d'alerte avant l'expiration et créer un rappel dans ton agenda (fichier `.ics`) avec un délai personnalisable (**15, 30 ou 60 jours** avant la fin, mémorisé localement)
 - 🔍 Retrouver un achat en combinant la recherche (objet, magasin/station, ville, catégorie, carburant ou numéro de série), l'état de garantie, le filtre par catégorie et le filtre **Perso / Pro**
-- 📊 Consulter les statistiques détaillées de tes dépenses (trois onglets dédiés **Garanties**, **Courses** et **Carburant** : montant total suivi, sous-total pro, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, volume et prix moyen pondéré / L, consommation moyenne, coût moyen au km, répartition par année, par catégorie et par magasin/station) et les exporter au format **CSV** (compatible Excel et LibreOffice Calc)
+- 📊 Consulter les statistiques détaillées de tes dépenses (trois onglets dédiés **Garanties**, **Courses** et **Carburant** : montant total suivi, sous-total pro, valeur encore sous garantie, moyenne mensuelle, panier moyen, plus gros ticket, **graphiques mensuels en SVG** sur les 12 derniers mois, volume et prix moyen pondéré / L, consommation moyenne, coût moyen au km, répartition par année, par catégorie et par magasin/station) et les exporter au format **CSV** (compatible Excel et LibreOffice Calc)
 - 📤 Partager en un envoi toutes les photos ou factures PDF du ticket avec un service après-vente
-- 💾 Suivre tes modifications non sauvegardées (compteur et rappel doux), exporter tes tickets en local (`.json`), les envoyer vers ton cloud (`.txt`) et les restaurer sans doublons
-- ☰ **Interface mobile épurée** : en-tête compact avec accès direct à **📊 Stats** et un menu déroulant **☰ Menu** regroupant le mode d'emploi, les thèmes, les nouveautés, les fonctions à venir et le lien **❤️ Soutenir** (également présent dans le pied de page)
+- 💾 Suivre tes modifications non sauvegardées (compteur et rappel doux), exporter tes tickets en local (`.json`), les envoyer vers ton cloud (`.txt`) avec **chiffrement optionnel AES-256** (Web Crypto) et les restaurer sans doublons
+- 🔒 **Code PIN de verrouillage local** : protéger l'ouverture de l'application avec un code de 4 à 8 chiffres (haché localement en SHA-256 salé)
+- ☰ **Interface mobile épurée** : en-tête compact avec accès direct à **📊 Stats** et un menu déroulant **☰ Menu** regroupant le mode d'emploi, les thèmes, le code PIN, les nouveautés, les fonctions à venir et le lien **❤️ Soutenir** (également présent dans le pied de page)
 - 🎨 Choisir parmi 8 thèmes de couleurs (la palette se referme automatiquement après le choix), avec mode clair ou sombre automatique et favicon SVG plein cadre
 - 📴 Fonctionner même sans connexion internet *(seul le premier chargement du moteur OCR nécessite une connexion)*
 
@@ -91,11 +93,16 @@ GardeTicket s'ouvre dans le navigateur, mais tu peux l'installer comme une vraie
 
 > ℹ️ L'application est conçue pour les smartphones et tablettes : l'accès depuis un ordinateur de bureau est volontairement bloqué.
 
-## Vie privée et sauvegardes
+## Vie privée, sécurité et sauvegardes
 
 Tes tickets restent dans le navigateur de ton téléphone (même lors de l'utilisation de l'OCR). Si tu vides les données du navigateur, si tu le désinstalles ou si tu changes de téléphone, **ils seront effacés**.
 
 Pense à utiliser régulièrement le bouton **💾 Sauvegarder** (ou **🌐 Vers le cloud**) et garde le fichier obtenu dans un endroit sûr. Le bouton **📂 Restaurer** permet de tout récupérer (fichiers `.json` ou `.txt`), sans doublons.
+
+- **Sauvegarde chiffrée (AES-256)** : lors de l'export, tu peux saisir un mot de passe optionnel (minimum 6 caractères) pour chiffrer ton fichier localement via Web Crypto (`AES-256-GCM` + `PBKDF2`). L'import détecte automatiquement les fichiers chiffrés et les anciennes sauvegardes en clair restent compatibles.
+- **Code PIN local** : depuis **☰ Menu → 🔒 Code PIN**, tu peux activer, modifier ou désactiver un code de 4 à 8 chiffres demandé à l'ouverture de l'application.
+
+> ⚠️ Le mot de passe et le code PIN ne sont stockés nulle part ailleurs. Si tu perds le mot de passe d'une sauvegarde chiffrée, elle ne pourra pas être récupérée. En cas d'oubli du code PIN, effacer les données du navigateur réinitialise aussi tes tickets.
 
 ## Héberger GardeTicket chez toi
 
@@ -105,7 +112,7 @@ L'application est un simple site statique (HTML, CSS, JavaScript), sans base de 
 
 - un serveur (une machine virtuelle, un conteneur LXC ou un Raspberry Pi suffisent) ;
 - un **domaine ou sous-domaine dédié** : l'application doit être publiée à la racine (`/`) ;
-- **HTTPS**, obligatoire pour installer l'application sur le téléphone, utiliser le mode hors ligne et accéder à l'appareil photo.
+- **HTTPS**, obligatoire pour installer l'application sur le téléphone, utiliser le mode hors ligne, accéder à l'appareil photo et utiliser Web Crypto (chiffrement / code PIN).
 
 **Quelle option choisir ?**
 
@@ -144,7 +151,7 @@ docker compose up -d
 ### 🏷️ Tags Docker disponibles
 
 - `:latest` — Dernière version stable recommandée (branche `main`).
-- `:2.20` (ou `:v2.20`) — Version précise, idéale pour figer ton installation et éviter les mises à jour automatiques.
+- `:2.21` (ou `:v2.21`) — Version précise, idéale pour figer ton installation et éviter les mises à jour automatiques.
 - `:dev` — Version de développement (branche `dev`). Elle contient les nouveautés en cours de test et peut être instable : à réserver aux tests, pas à un usage quotidien.
 
 Pour tester la branche `dev` dans ton `docker-compose.yml`, remplace simplement `:latest` par `:dev` (avec le mapping de port habituel `"8080:80"`).
@@ -188,6 +195,8 @@ sudo bash deploy/install.sh
 Le serveur sert alors l'application en HTTP sur le port `80` avec un vhost minimal. Il ne reste qu'à configurer ton reverse proxy (voir [Réglages Nginx Proxy Manager](#réglages-nginx-proxy-manager)).
 
 ### Option 3 : avec le script d'installation, en serveur autonome (HTTPS Let's Encrypt)
+
+Depuis le dossier `gardeticket` cloné comme à l'option 2 :
 
 ```bash
 sudo bash deploy/install.sh --standalone --domain tickets.exemple.be --email toi@exemple.be
@@ -251,11 +260,11 @@ git pull
 sudo bash deploy/install.sh --update
 ```
 
-> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v47`), sinon les téléphones garderont l'ancienne version.
+> ⚠️ Le service worker met les fichiers en cache hors ligne. Si tu modifies toi-même les fichiers de `app/`, incrémente `CACHE_NAME` dans `app/sw.js` (par exemple `gardeticket-v77`), sinon les téléphones garderont l'ancienne version.
 
 ## Points importants
 
-- **HTTPS obligatoire** : sans lui, le service worker et l'installation en application ne fonctionnent pas.
+- **HTTPS obligatoire** : sans lui, le service worker, l'installation en application et Web Crypto (chiffrement / code PIN) ne fonctionnent pas.
 - **Publier à la racine d'un domaine ou sous-domaine** : `manifest.json` et `sw.js` utilisent des chemins absolus (`/`, `/icon-192.png`…).
 - **CSP adaptée pour l'OCR** : aucun JavaScript inline dans les pages (`theme-init.js`, aucun `onclick="…"`), mais le chargement à la demande de Tesseract.js nécessite `'wasm-unsafe-eval'`, `blob:`, `https://cdn.jsdelivr.net` (`script-src`, `worker-src`, `connect-src`) et `https://tessdata.projectnaptha.com` (`connect-src`).
 - **Mobile uniquement** : le blocage des ordinateurs repose sur le User-Agent, il est donc contournable. L'exception `Uptime-Kuma` laisse passer la supervision.
@@ -283,4 +292,4 @@ GardeTicket est un logiciel libre distribué sous licence **GNU AGPL v3**.
 
 ---
 
-> **Auteur** : ce guide est proposé par **Amaury aka BlablaLinux**. Retrouvez tous mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
+> **Auteur** : ce guide est proposé par **Amaury alias BlablaLinux**. Retrouvez tous mes services sur [blablalinux.be/mes-services-publics/](https://blablalinux.be/mes-services-publics/).
